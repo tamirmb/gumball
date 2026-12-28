@@ -24,6 +24,7 @@ function UsageTable({ days }: { days: number }) {
     return (
       <p className="text-sm">
         No usage in this period. Link a device below, then run <code>tokencount sync</code>.
+        To keep it up to date automatically, run <code>tokencount install-hook</code>.
       </p>
     );
   }

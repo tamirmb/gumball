@@ -1,5 +1,5 @@
-// What the collector remembers between runs: the linked account, and which
-// hourly totals the server already has.
+// What the collector remembers between runs: the linked account, which hourly
+// totals the server already has, and how the last automatic sync went.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -54,8 +54,26 @@ const remove = (name: string) => rm(join(configDirectory(), name), { force: true
 
 export const loadLogin = () => readJson<Login>("login.json");
 export const loadPreviousLogin = () => readJson<PreviousLogin>("previous-login.json");
-export const loadUploaded = async () => (await readJson<UploadedBuckets>("uploaded.json")) ?? {};
-export const saveUploaded = (uploaded: UploadedBuckets) => writeJson("uploaded.json", uploaded);
+
+/**
+ * Stored with the device it belongs to. A background sync can still be running while
+ * someone links a different account, and must not mark usage as uploaded to that one.
+ */
+export async function loadUploaded(deviceId: string | undefined): Promise<UploadedBuckets> {
+  const saved = await readJson<{ deviceId?: string; buckets?: UploadedBuckets }>("uploaded.json");
+  return (saved?.deviceId === deviceId && saved?.buckets) || {};
+}
+export const saveUploaded = (deviceId: string, buckets: UploadedBuckets) =>
+  writeJson("uploaded.json", { deviceId, buckets });
+
+/** Automatic syncs have nobody watching, so their outcome is kept for the status command. */
+export interface AutomaticSync {
+  startedAt: number;
+  finishedAt?: number;
+  error?: string;
+}
+export const loadAutomaticSync = () => readJson<AutomaticSync>("automatic-sync.json");
+export const saveAutomaticSync = (sync: AutomaticSync) => writeJson("automatic-sync.json", sync);
 
 export async function saveLogin(login: Login): Promise<void> {
   const { serverUrl, accountEmail, uploadSince } = login;
@@ -69,6 +87,7 @@ export async function saveLogin(login: Login): Promise<void> {
 export async function removeLogin(): Promise<void> {
   await remove("login.json");
   await remove("uploaded.json");
+  await remove("automatic-sync.json");
 }
 
 /**

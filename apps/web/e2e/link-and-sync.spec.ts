@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
@@ -34,6 +34,15 @@ function writeTranscript(...outputTokens: number[]) {
   writeFileSync(join(project, "session-a.jsonl"), lines.join("\n") + "\n");
 }
 
+/** Runs the installed hook the way Claude Code does: no shell, with the event on standard input. */
+async function runInstalledHook(event: "Stop" | "SessionEnd") {
+  const settings = JSON.parse(readFileSync(join(directory, "claude/settings.json"), "utf8"));
+  const [{ command, args }] = settings.hooks[event].at(-1).hooks;
+  const hook = promisify(execFile)(command, args, { env: environment, timeout: 5000 });
+  hook.child.stdin!.end(JSON.stringify({ hook_event_name: event }));
+  expect(await hook).toEqual({ stdout: "", stderr: "" });
+}
+
 test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => {
   writeTranscript(234);
   const login = spawn("node", [collector, "login", "--server", baseURL!, "--name", "Test laptop", "--no-browser"], {
@@ -65,6 +74,22 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await run("sync");
   await page.reload();
   await expect(page.getByText("3,000 tokens in 2 responses")).toBeVisible();
+
+  expect(await run("install-hook")).toContain("Automatic sync is on");
+  expect(await run("status")).toContain("has not finished a sync yet");
+  writeTranscript(234, 766, 1000);
+  await runInstalledHook("Stop");
+  await expect.poll(() => run("status")).toContain("on, last ran at");
+  await page.reload();
+  await expect(page.getByText("5,000 tokens in 3 responses")).toBeVisible();
+  // Too soon after the last one, so only the end of the session syncs again.
+  writeTranscript(234, 766, 1000, 2000);
+  await runInstalledHook("Stop");
+  expect(await run("status")).toContain("1 hourly totals");
+  await runInstalledHook("SessionEnd");
+  await expect.poll(() => run("status")).toContain("0 hourly totals");
+  expect(await run("uninstall-hook")).toContain("Automatic sync is off");
+  expect(await run("status")).toContain("Automatic:  off");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Unlink" }).click();

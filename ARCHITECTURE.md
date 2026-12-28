@@ -59,16 +59,16 @@ Unknown fields are ignored. Malformed records are counted and shown by `status`,
 
 ### Local state
 
-Every sync rereads all transcripts, which is simpler than tracking file positions and takes well under a second for a typical user. Three small files in the user's config directory hold the login, the last linked account, and a fingerprint of each uploaded bucket. Only new or changed buckets are sent. Losing the fingerprints is harmless, because the merge rule ignores repeats.
+Every sync rereads all transcripts, which is simpler than tracking file positions and takes well under a second for a typical user. Small files in the user's config directory hold the login, the last linked account, a fingerprint of each uploaded bucket, and the outcome of the last automatic sync. Fingerprints belong to one device, so a sync that is still running while someone switches accounts cannot mark usage as uploaded to the new one. Syncs may overlap safely. Only new or changed buckets are sent. Losing the fingerprints is harmless, because the merge rule ignores repeats.
 
 If a different account links the machine, only records created after that login are uploaded to it. Local test servers are exempt.
 
 ### Running automatically
 
-Not built yet.
+- **Claude Code hook:** `install-hook` adds it to the user's Claude Code settings, following links and keeping all other settings. `Stop` and `SessionEnd` start a detached sync and return immediately. `Stop` syncs are limited to one every 5 minutes. The hook prints nothing and never fails, because its output and exit code could affect Claude Code.
+- **OS scheduler (not built yet):** hourly, for machines where managed settings block user hooks. `install-hook` warns about such settings when it finds them in the main managed settings file.
 
-- **Claude Code hook (built first):** `Stop` and `SessionEnd` start a detached sync and return immediately. `Stop` syncs are limited to one every 5 minutes.
-- **OS scheduler (built second):** hourly, for machines where managed settings block user hooks.
+Usage from the last few minutes of a session that stays open is uploaded with its next answer or when it closes.
 
 Failed uploads stay pending and are retried on the next run. A sync failure must never interrupt Claude Code.
 
@@ -238,7 +238,7 @@ These run inside the app and are safe to run twice:
 
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
-3. **Upload and "my usage"** (done). Next: automatic sync through the Claude Code hook, then deploy to the VPS with backups
+3. **Upload, "my usage" and automatic sync through the Claude Code hook** (done). Next: deploy to the VPS with backups
 4. **Groups, subgroups, invites and permissions** (done)
 5. **Leaderboard and overview on every group page** (done)
 6. **CSV export, data export and deletion, OS scheduler**

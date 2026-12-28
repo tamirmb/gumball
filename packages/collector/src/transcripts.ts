@@ -63,9 +63,10 @@ export interface ScanResult {
   unreadableCount: number;
 }
 
-export function defaultTranscriptDirectory(): string {
-  return join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects");
-}
+/** Where Claude Code keeps its settings and transcripts. */
+export const claudeDirectory = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+
+export const defaultTranscriptDirectory = () => join(claudeDirectory(), "projects");
 
 /**
  * Splits on "\n" only. node:readline also splits on U+2028 and U+2029, which

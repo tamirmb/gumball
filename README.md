@@ -11,7 +11,10 @@ pnpm install
 pnpm dev                                                # then open http://localhost:5173
 pnpm collector login --server http://localhost:5173     # in a second terminal
 pnpm collector sync
+pnpm collector install-hook                             # optional: sync automatically from now on
 ```
+
+`install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook points at this folder, so run `pnpm collector uninstall-hook` before moving or deleting it. `pnpm collector status` shows when it last ran.
 
 The sign-in page offers three local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
 
