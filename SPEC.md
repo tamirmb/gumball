@@ -67,6 +67,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 
 - **Group management:**
   - create groups, invite links, and domain-restricted auto-join
+  - optional custom address for a top-level group, chosen when creating it. Free for now, but built so it can become a paid feature.
   - **Subgroups are created and managed in the web UI:**
     - Admins create and nest subgroups and assign members.
     - A subgroup can optionally let members join it themselves.

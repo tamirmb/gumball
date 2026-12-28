@@ -29,8 +29,10 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await owner.getByRole("link", { name: "My groups" }).click();
   await owner.getByRole("link", { name: "New group" }).click();
   await owner.getByLabel("Group name").fill("Acme");
+  await owner.getByLabel("Custom address").fill("Acme-Inc");
   await owner.getByRole("button", { name: "Create" }).click();
   await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();
+  await expect(owner).toHaveURL(/\/groups\/acme-inc(\?|$)/);
 
   await openTab(owner, "People");
   await owner.getByLabel("New subgroup").fill("Engineering");
@@ -83,6 +85,7 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await owner.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
   await expect(owner.getByRole("alert")).toContainText("You are still in Acme. Every group with other people in it needs an owner.");
   await owner.getByRole("cell").getByRole("link", { name: "Acme" }).click();
+  await expect(owner).toHaveURL(/\/groups\/acme-inc(\?|$)/);
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("1Alex (Night Owl)$4.00");
   await choose(owner, "Rank", "Subgroups");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");

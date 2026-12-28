@@ -16,6 +16,7 @@ import { loadGroupPeople, withDescendants, type Access, type Group } from "./acc
 import type { AppDatabase } from "./db/database.js";
 import { deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "./db/schema.js";
 import { forbidden, notFound, RequestError } from "./errors.js";
+import { listFeatures } from "./features.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
 const ROOT_GROUP_NAME = "Everyone";
@@ -44,17 +45,20 @@ export function describeMe(database: AppDatabase, me: SignedInUser, canCreateOrg
         .all()
     : [];
   const joinableOrgs = matching.filter(({ id }) => !mine.some((org) => org.id === id));
-  return { canCreateOrg, orgs: mine, joinableOrgs };
+  return { canCreateOrg, features: listFeatures(me), orgs: mine, joinableOrgs };
 }
 
 export function createOrg(
   database: AppDatabase,
   ownerId: string,
-  input: { name: string; timezone?: string },
+  input: { name: string; address?: string; timezone?: string },
 ): { id: string } {
   const id = randomUUID();
   const now = new Date();
   database.transaction((transaction) => {
+    if (input.address && transaction.select().from(orgs).where(eq(orgs.address, input.address)).get()) {
+      throw new RequestError(409, "address_taken");
+    }
     transaction.insert(orgs).values({ id, ...input, createdAt: now }).run();
     transaction.insert(groups).values({ id: randomUUID(), orgId: id, name: ROOT_GROUP_NAME }).run();
     transaction.insert(orgMembers).values({ orgId: id, userId: ownerId, role: "owner", joinedAt: now }).run();
@@ -83,6 +87,7 @@ export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
   return {
     id: org.id,
     name: org.name,
+    address: org.address,
     role: access.role,
     allowedDomain: org.allowedDomain,
     timezone: org.timezone,

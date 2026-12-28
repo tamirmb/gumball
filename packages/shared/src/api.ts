@@ -45,8 +45,20 @@ export interface DeviceSummary {
 export type OrgRole = "owner" | "admin" | "member";
 export type GroupRole = "admin" | "member";
 
+/**
+ * What a group's custom address may look like. The length keeps it shorter than
+ * a group ID, so an address can never be mistaken for another group's ID.
+ */
+export const GROUP_ADDRESS = { pattern: "[a-z0-9]+(-[a-z0-9]+)*", minLength: 3, maxLength: 30 };
+
+/** Extras this person has. Each one could need a paid plan one day. */
+export interface Features {
+  customAddress: boolean;
+}
+
 export interface Me {
   canCreateOrg: boolean;
+  features: Features;
   orgs: { id: string; name: string; role: OrgRole }[];
   /** Orgs that accept this person's Google Workspace domain. */
   joinableOrgs: { id: string; name: string }[];
@@ -67,6 +79,8 @@ export interface GroupSummary {
 export interface OrgDetails {
   id: string;
   name: string;
+  /** Stands in for the ID in links to the group. Chosen when creating it, and never changes. */
+  address: string | null;
   role: OrgRole;
   allowedDomain: string | null;
   timezone: string;

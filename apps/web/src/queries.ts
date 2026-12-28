@@ -67,6 +67,8 @@ const MESSAGES: Record<string, string> = {
   forbidden: "You do not have permission to do that.",
   not_found: "That no longer exists, or you no longer have access to it.",
   name_taken: "Another group here already has that name.",
+  address_taken: "Another group already uses that address.",
+  upgrade_required: "Your plan does not include that.",
   nickname_taken: "Someone here already uses that name.",
   has_subgroups: "Move or delete the groups inside this one first.",
   group_inside_itself: "A group cannot be moved inside itself.",

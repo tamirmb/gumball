@@ -1,5 +1,5 @@
 import type { GroupSummary, OrgDetails, Period } from "@tokencount/shared";
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "./artwork.js";
 import { Button, ErrorMessage, Loading, Note, Select, Switch, TextInput } from "./components.js";
@@ -179,7 +179,7 @@ function Settings({ org, group }: { org: OrgDetails; group: GroupSummary }) {
   );
 }
 
-/** One page for every group. Without a group ID it shows the top-level group. */
+/** One page for every group. Without a group ID it shows the top-level group, found by its ID or custom address. */
 export function GroupPage() {
   const { orgId, groupId } = useParams({ strict: false }) as { orgId: string; groupId?: string };
   const view = readView(useSearch({ strict: false }));
@@ -188,13 +188,23 @@ export function GroupPage() {
   const devices = useDevices();
   if (org.isPending) return <Layout>{null}</Layout>;
   if (org.isError) return <Layout><ErrorMessage>{describeError(org.error)}</ErrorMessage></Layout>;
-  const { groups } = org.data;
+  const { address, groups } = org.data;
+  // Links by ID keep working, and lead to the custom address if there is one.
+  if (address && address !== orgId) {
+    return (
+      <Layout>
+        {groupId
+          ? <Navigate to="/groups/$orgId/$groupId" params={{ orgId: address, groupId }} search={view} replace />
+          : <Navigate to="/groups/$orgId" params={{ orgId: address }} search={view} replace />}
+      </Layout>
+    );
+  }
   const group = groups.find(({ id, parentId }) => (groupId ? id === groupId : parentId === null));
   if (!group) return <Layout><ErrorMessage>This group does not exist.</ErrorMessage></Layout>;
 
   const isTopLevel = group.parentId === null;
   const children = groups.filter(({ parentId }) => parentId === group.id);
-  const isSharing = devices.data?.some((device) => device.sharedWith.some((share) => share.orgId === orgId));
+  const isSharing = devices.data?.some((device) => device.sharedWith.some((share) => share.orgId === org.data.id));
   const hasSettings = isTopLevel || group.canManage;
   const tabs = (Object.keys(TAB_NAMES) as Tab[]).filter((name) => name !== "settings" || hasSettings);
   const tab = tabs.find((name) => name === view.tab) ?? DEFAULT_VIEW.tab;

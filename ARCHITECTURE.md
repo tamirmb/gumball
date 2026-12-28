@@ -129,7 +129,7 @@ Better Auth owns its tables for users, sign-in accounts, sessions and device cod
 
 The site only speaks of groups and subgroups. In the code, a top-level group is an **org**: the boundary that keeps one company or circle of friends from seeing another's data.
 
-- **orgs:** name, allowed Google domain, timezone, whether members see individuals
+- **orgs:** name, optional custom address, allowed Google domain, timezone, whether members see individuals
 - **org_members:** org, user, role (owner, admin, member), nickname
 - **groups:** org, parent group, name, allows self-join
 - **group_members:** group, user, role (admin, member)
@@ -174,6 +174,10 @@ There are no pre-computed summaries. With 100 people and 400,000 rows (about a y
 Google sign-in through Better Auth. In the company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
 
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
+
+An org can get a custom address when it is created, such as `/groups/acme`. It is unique, never changes, and works in place of the org ID in every org route. Links by ID keep working.
+
+`apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the input. Existing addresses keep working.
 
 ### Collector
 

@@ -1,7 +1,8 @@
 import type { GroupSummary, InvitePreview, Me, OrgDetails, OrgMember } from "@tokencount/shared";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { devices, deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "../src/db/schema.js";
+import { features } from "../src/features.js";
 import { database, decide, linkDevice, poll, send, signIn, startLogin } from "./helpers.js";
 
 const cookies: Record<string, string> = {};
@@ -201,6 +202,52 @@ describe("groups", () => {
     await as("sam", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { allowSelfJoin: true });
     await as("eli", "POST", `/orgs/${orgId}/groups/${engineering}/join`);
     expect((await as("eli", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { name: "R&D" })).status).toBe(204);
+  });
+});
+
+describe("custom addresses", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  test("an address works in place of the ID, in any case, and outlives a rename", async () => {
+    const { id } = await create("sam", "/orgs", { name: "Night Owls", address: " Night-Owls " });
+    expect((await as("sam", "PATCH", "/orgs/night-owls", { name: "Early Birds" })).status).toBe(204);
+    for (const key of [id, "night-owls", "NIGHT-OWLS"]) {
+      expect(await read("sam", `/orgs/${key}`)).toMatchObject({ id, name: "Early Birds", address: "night-owls" });
+    }
+    const { groups: [top] } = await read<OrgDetails>("sam", "/orgs/night-owls");
+    await create("sam", "/orgs/night-owls/invites", { groupId: top!.id });
+    expect((await as("sam", "GET", `/orgs/night-owls/groups/${top!.id}/usage?period=all`)).status).toBe(200);
+    expect((await as("vic", "GET", "/orgs/night-owls")).status).toBe(404);
+    expect((await as("sam", "PATCH", `/orgs/${id}`, { address: "early-birds" })).status).toBe(400);
+  });
+
+  test("an address is optional and belongs to one group", async () => {
+    expect(await read("sam", `/orgs/${orgId}`)).toMatchObject({ address: null });
+    await create("sam", "/orgs", { name: "First", address: "owls" });
+    const second = await as("olga", "POST", "/orgs", { name: "Second", address: "OWLS" });
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: "address_taken" });
+    expect((await read<Me>("olga", "/me")).orgs).toEqual([]);
+  });
+
+  test.each(["", "ab", "a".repeat(31), "-owls", "owls-", "night--owls", "night owls", "night/owls", "öwls"])(
+    "%j is not a valid address",
+    async (address) => {
+      expect((await as("sam", "POST", "/orgs", { name: "Owls", address })).status).toBe(400);
+    },
+  );
+
+  test("people without the feature can create plain groups, and existing addresses keep working", async () => {
+    await create("sam", "/orgs", { name: "Owls", address: "owls" });
+    expect((await read<Me>("sam", "/me")).features).toEqual({ customAddress: true });
+
+    vi.spyOn(features, "customAddress").mockReturnValue(false);
+    expect((await read<Me>("sam", "/me")).features).toEqual({ customAddress: false });
+    const refused = await as("sam", "POST", "/orgs", { name: "Larks", address: "larks" });
+    expect(refused.status).toBe(402);
+    expect(await refused.json()).toEqual({ error: "upgrade_required" });
+    await create("sam", "/orgs", { name: "Larks" });
+    expect((await as("sam", "GET", "/orgs/owls")).status).toBe(200);
   });
 });
 

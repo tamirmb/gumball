@@ -1,9 +1,10 @@
-import { PERIODS, type UsageQuery } from "@tokencount/shared";
+import { GROUP_ADDRESS, PERIODS, type UsageQuery } from "@tokencount/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import * as z from "zod";
 import { loadAccess } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
 import { forbidden, RequestError } from "./errors.js";
+import { requireFeature } from "./features.js";
 import { describeGroupUsage, exportGroupUsage } from "./groupUsage.js";
 import * as orgs from "./orgs.js";
 import { isTimezone } from "./periods.js";
@@ -11,6 +12,13 @@ import { isTimezone } from "./periods.js";
 export type UserEnvironment = { Variables: { user: orgs.SignedInUser } };
 
 const name = z.string().trim().min(1).max(100);
+const address = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(GROUP_ADDRESS.minLength)
+  .max(GROUP_ADDRESS.maxLength)
+  .regex(new RegExp(`^${GROUP_ADDRESS.pattern}$`));
 const id = z.string().min(1).max(100);
 const timezone = z.string().max(100).refine(isTimezone);
 const orgRole = z.enum(["owner", "admin", "member"]);
@@ -58,7 +66,8 @@ export function createOrgRoutes(
   routes.post("/orgs", async (context) => {
     const me = context.get("user");
     if (!canCreateOrg(me.email)) throw forbidden();
-    const input = await readBody(context, z.strictObject({ name, timezone: timezone.optional() }));
+    const input = await readBody(context, z.strictObject({ name, address: address.optional(), timezone: timezone.optional() }));
+    if (input.address) requireFeature(me, "customAddress");
     return context.json(orgs.createOrg(database, me.id, input), 201);
   });
 

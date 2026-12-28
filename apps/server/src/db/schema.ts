@@ -70,6 +70,8 @@ export const usageBuckets = sqliteTable(
 export const orgs = sqliteTable("orgs", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  /** Stands in for the ID in links, in lower case. */
+  address: text("address").unique(),
   /** People signed in with this Google Workspace domain may join without an invite. */
   allowedDomain: text("allowed_domain"),
   /** Decides when days, weeks and months begin on leaderboards. */
