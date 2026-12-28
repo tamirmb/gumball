@@ -4,6 +4,8 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { AppDatabase } from "./db/database.js";
 import { devices, usageBuckets } from "./db/schema.js";
 
+/** Claude Code did not exist before this, so anything earlier is a mistake. */
+const EARLIEST_HOUR = Date.parse("2025-01-01T00:00:00Z");
 const CLOCK_SKEW_ALLOWANCE_IN_MILLISECONDS = 5 * 60_000;
 
 /**
@@ -28,6 +30,10 @@ export function storeUsage(
       const hour = new Date(bucket.hour);
       if (hour.getTime() > latestHour) {
         rejected.push({ index, reason: "hour_in_future" });
+        return;
+      }
+      if (hour.getTime() < EARLIEST_HOUR) {
+        rejected.push({ index, reason: "hour_too_old" });
         return;
       }
       transaction

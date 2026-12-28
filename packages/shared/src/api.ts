@@ -69,6 +69,10 @@ export interface OrgDetails {
   name: string;
   role: OrgRole;
   allowedDomain: string | null;
+  timezone: string;
+  /** When off, only managers see each person's usage. */
+  showsIndividuals: boolean;
+  myNickname: string | null;
   groups: GroupSummary[];
 }
 
@@ -98,4 +102,62 @@ export interface InvitePreview {
   orgName: string;
   /** Null when the invite is for the org as a whole. */
   groupName: string | null;
+}
+
+export const PERIODS = ["today", "week", "month", "30days", "all"] as const;
+export type Period = (typeof PERIODS)[number];
+
+export interface UsageTotals {
+  /** API-equivalent US dollars. Leaves out usage without a known price. */
+  cost: number;
+  unpricedTokens: number;
+  tokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  responses: number;
+}
+
+export interface PersonUsage {
+  /** The nickname, if this person has one and the viewer does not manage the group. */
+  name: string;
+  /** Only present for managers and the person themselves. */
+  nickname: string | null;
+  isMe: boolean;
+  activeDays: number;
+  sessions: number;
+  usage: UsageTotals;
+}
+
+export interface SubgroupUsage {
+  /** Null, like the name, for people who are in none of the subgroups. */
+  id: string | null;
+  name: string | null;
+  memberCount: number;
+  activePeople: number;
+  /** Null, like the usage, when too few people were active to show totals without revealing them. */
+  sessions: number | null;
+  usage: UsageTotals | null;
+}
+
+export interface GroupUsage {
+  timezone: string;
+  /** True when this viewer may not see each person's usage. */
+  areIndividualsHidden: boolean;
+  memberCount: number;
+  sharingPeople: number;
+  activePeople: number;
+  sessions: number | null;
+  usage: UsageTotals | null;
+  people: PersonUsage[];
+  /** Someone in two subgroups counts toward both. */
+  subgroups: SubgroupUsage[];
+  trend: {
+    unit: "hour" | "day" | "month";
+    /** Steps are local times, such as "2026-12-28 15", "2026-12-28" or "2026-12". */
+    points: { step: string; activePeople: number; usage: UsageTotals | null }[];
+  };
+  models: { name: string; usage: UsageTotals }[];
+  apps: { name: string; usage: UsageTotals }[];
 }

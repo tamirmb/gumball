@@ -81,7 +81,7 @@ export function SubgroupPeople({ org, group }: { org: OrgDetails; group: GroupSu
   const session = useSession();
   const people = useOrgMembers(org.id);
   const members = useQuery({
-    queryKey: ["org", org.id, "group", group.id],
+    queryKey: ["org", org.id, "group", group.id, "members"],
     queryFn: () => request<GroupMember[]>("GET", `/api/v1${path}`),
   });
   if (members.isPending) return null;

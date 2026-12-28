@@ -25,14 +25,14 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Tailwind, Recharts (with the dashboards), Playwright. Components are hand-written for now; shadcn/ui can come in when dialogs or richer controls are needed.
+- **Site:** React, Vite, TanStack Router and Query, Tailwind, Playwright. Components and charts are hand-written for now; shadcn/ui can come in when dialogs or richer controls are needed.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
 ```
 packages/shared      upload schema, metric definitions
 packages/collector   CLI: parsing, local state, sync
-apps/server          API, auth, permissions, queries, jobs, migrations
+apps/server          API, auth, permissions, prices, queries, jobs, migrations
 apps/web             React site
 deploy/              Compose file, Caddyfile, Litestream config
 ```
@@ -114,7 +114,7 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 
 ### Validation
 
-- **Reject:** negative counts, thinking tokens above output tokens, hours in the future
+- **Reject:** negative counts, thinking tokens above output tokens, hours in the future or before 2025
 - **Accept but flag for admins:** implausibly high hourly totals (with the admin pages)
 - **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
 
@@ -124,15 +124,15 @@ Better Auth owns its tables for users, sign-in accounts, sessions and device cod
 
 The site only speaks of groups and subgroups. In the code, a top-level group is an **org**: the boundary that keeps one company or circle of friends from seeing another's data.
 
-- **orgs:** name, allowed Google domain (timezone comes with leaderboards)
-- **org_members:** org, user, role (owner, admin, member) (pseudonym comes with leaderboards)
-- **groups:** org, parent group, name, allows self-join (timezone and "shows individuals" come with leaderboards)
+- **orgs:** name, allowed Google domain, timezone, whether members see individuals
+- **org_members:** org, user, role (owner, admin, member), nickname
+- **groups:** org, parent group, name, allows self-join
 - **group_members:** group, user, role (admin, member)
 - **invites:** org, group (the root group for a top-level invite), hashed token, expiry, remaining uses
 - **devices:** user, name, hashed token, collector version, last sync, revoked date
 - **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
 - **pending_device_shares:** the choices made while approving a login, until the collector picks it up
-- **usage_buckets:** the fields in section 4, plus user, device, source, flag, cost and price version
+- **usage_buckets:** the fields in section 4, plus user, device, source and parser version
 
 Every org gets a root group containing all of its members. Its membership is implied, not stored, and the site shows it under the org's name. Foreign keys include the org ID, so the database itself rejects links between orgs. Leaderboards and overviews are queries over a group, not stored, so "whole company" is not a special case.
 
@@ -141,25 +141,25 @@ Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 ## 6. Metrics
 
 - **Raw tokens:** input + output + cache read + cache write. Thinking tokens are already part of output, so they are displayed but never added.
-- **API-equivalent cost:** each token type times its price, plus paid server tools. Stored in whole millionths of a dollar.
+- **API-equivalent cost:** each token type times its published price, plus web searches.
 - **Sessions:** distinct session IDs. **Messages:** distinct model responses.
 - **Active user:** at least one response in the period.
 
-Prices live in a versioned file in the repo, by model, speed and effective date. Not built yet; arrives with leaderboards. Cost is calculated on upload, and a job recalculates affected rows when prices change. A model with no price has an empty cost and is shown as "unpriced", never as $0.
+Prices live in `apps/server/src/pricing.ts`, by model and speed. Cost is calculated when a page is viewed, not stored, so correcting a price needs no recalculation. A new model needs a line in that file. Until then its usage is shown as "unpriced", never as $0. If the price of an existing model ever changes, the file needs effective dates, or past usage would be repriced.
 
 ## 7. Leaderboard queries
 
 1. Check that the viewer belongs to the org.
 2. Find the group's members, including subgroups, counting each person once.
-3. Turn the time window into UTC start and end times using the group's timezone.
-4. Sum matching buckets from devices shared with this org, starting at each share's start date.
-5. Rank, then apply pseudonyms and visibility rules **on the server**.
+3. Turn the time window into UTC start and end times using the top-level group's timezone.
+4. Sum matching buckets from devices shared with this org, starting with the first full hour after sharing began.
+5. Apply nicknames and visibility rules **on the server**. The site ranks what it receives, so switching metric needs no request.
 
-Trend charts sum by UTC hour in SQL, then combine hours into local days in code, which handles daylight saving changes. In timezones offset by 30 or 45 minutes, usage near midnight can land on the adjacent day.
+Trend charts sum by UTC hour in SQL, then combine hours into local hours, days or months in code, which handles daylight saving changes. In timezones offset by 30 or 45 minutes, usage near midnight can land on the adjacent day.
 
 Reports use **current** group membership. Someone in two departments counts toward both, so department totals can add up to more than the company total.
 
-There are no pre-computed summaries at first. Add daily ones only if measured queries are slow.
+There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take 0.15 seconds and all time takes 1 second. Add daily summaries when that is no longer good enough.
 
 ## 8. Sign-in and permissions
 
@@ -185,7 +185,7 @@ A device token can only upload usage and read its own sync status. It is stored 
 | Manage top-level settings and admins | Yes | No | No | No |
 | Manage subgroups, invites and members | Yes | Yes | Own group and below | No |
 | See leaderboards and overviews | Yes | Yes | Yes | Yes |
-| See named individuals | Yes | Yes | Own group and below | If the group allows it |
+| See named individuals | Yes | Yes | Own group and below | If the top-level group allows it |
 
 Finer rules:
 
@@ -196,7 +196,9 @@ Finer rules:
 
 All checks go through one server module (`apps/server/src/access.ts`), and every org query requires an org ID. Someone outside an org gets "not found", not "forbidden".
 
-When a group hides individuals, members also cannot see totals for fewer than 3 active people, because those would reveal someone's usage.
+The owner of a top-level group decides whether members see each person's usage. The answer covers its subgroups, because otherwise a person hidden in one group would show up in the group above. When individuals are hidden, members also cannot see totals for fewer than 3 active people. This stops casual lookups, but someone could still estimate a person's usage by subtracting one visible total from another.
+
+Anyone can set a nickname that members see on leaderboards instead of their name. Managers see both. In a very small group it may be obvious who it is.
 
 ## 9. Site pages
 
@@ -211,7 +213,6 @@ When a group hides individuals, members also cannot see totals for fewer than 3 
 These run inside the app and are safe to run twice:
 
 - Daily: remove expired invites, sessions and device codes
-- After a price update: recalculate cost
 
 ## 11. Deployment and operations
 
@@ -230,6 +231,7 @@ These run inside the app and are safe to run twice:
 - **Merge rule:** repeated, out-of-order and reinstalled uploads give the same totals
 - **Permissions:** every row of the table above, plus cross-org access attempts
 - **Time:** daylight saving changes in both directions
+- **Reports:** every breakdown adds up to the same total, nobody counts twice, and nothing from before sharing appears
 - **Privacy:** uploads contain only the fields in section 4
 
 ## 13. Build order
@@ -238,12 +240,14 @@ These run inside the app and are safe to run twice:
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
 3. **Upload and "my usage"** (done). Next: automatic sync through the Claude Code hook, then deploy to the VPS with backups
 4. **Groups, subgroups, invites and permissions** (done)
-5. **Leaderboard and overview on every group page**
+5. **Leaderboard and overview on every group page** (done)
 6. **CSV export, data export and deletion, OS scheduler**
 
 ## 14. Known limits
 
 - Usage is self-reported and can be faked.
+- Claude Haiku 5.5 costs five times as much for prompts over 100,000 tokens. Hourly totals do not show prompt sizes, so those requests are underestimated.
+- Batch discounts, regional surcharges and cloud provider prices are not considered.
 - Usage older than the machine's transcript retention cannot be recovered.
 - Claude Code's transcript format is internal and may change without notice.
 - Dev containers, WSL and remote machines each need their own collector login.

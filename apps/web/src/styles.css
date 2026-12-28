@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
+@theme {
+  --color-series: #257de0;
+}
+
 @layer base {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-series: #338ced;
+    }
+  }
+
   body {
     @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
   }

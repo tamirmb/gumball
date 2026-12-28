@@ -4,6 +4,35 @@ import { Button, ErrorMessage, NameForm, Section, Select } from "./components.js
 import { describeError, useChange } from "./queries.js";
 import { listBelow } from "./Subgroups.js";
 
+export function NicknameSettings({ org }: { org: OrgDetails }) {
+  const change = useChange();
+  const save = (nickname: string | null) =>
+    change.mutate({ method: "PUT", path: `/orgs/${org.id}/nickname`, body: { nickname } });
+  return (
+    <Section title="Your nickname">
+      <p className="text-sm">
+        Members see it on leaderboards instead of your name. People who manage the group still see your name too.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <NameForm
+          key={org.myNickname}
+          label="Nickname"
+          action="Save"
+          initialValue={org.myNickname ?? ""}
+          disabled={change.isPending}
+          onSubmit={save}
+        />
+        {org.myNickname && (
+          <Button disabled={change.isPending} onClick={() => save(null)}>
+            Use my name
+          </Button>
+        )}
+      </div>
+      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
+    </Section>
+  );
+}
+
 export function TopLevelSettings({ org }: { org: OrgDetails }) {
   const change = useChange();
   const update = (body: unknown) => change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body });
@@ -27,6 +56,23 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
         {org.allowedDomain
           ? `Anyone with a ${org.allowedDomain} Google account can join without an invite`
           : "Let anyone in my Google Workspace domain join without an invite"}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={org.showsIndividuals}
+          disabled={change.isPending}
+          onChange={(event) => update({ showsIndividuals: event.target.checked })}
+        />
+        Members can see each person's usage
+      </label>
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        Timezone for days, weeks and months
+        <Select value={org.timezone} disabled={change.isPending} onChange={(event) => update({ timezone: event.target.value })}>
+          {[...new Set([org.timezone, "UTC", ...Intl.supportedValuesOf("timeZone")])].map((timezone) => (
+            <option key={timezone}>{timezone}</option>
+          ))}
+        </Select>
       </label>
       {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
     </Section>

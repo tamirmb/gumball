@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { CenteredPage, ErrorMessage } from "./components.js";
 import { DevicePage } from "./DevicePage.js";
 import { GroupPage } from "./GroupPage.js";
+import { readView } from "./groupView.js";
 import { InvitePage } from "./InvitePage.js";
 import { NewGroupPage } from "./NewGroupPage.js";
 import { useSession } from "./queries.js";
@@ -48,8 +49,8 @@ const router = createRouter({
     createRoute({ getParentRoute: () => rootRoute, path: "/device", component: DevicePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId/$groupId", component: GroupPage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId/$groupId", component: GroupPage, validateSearch: readView }),
   ]),
 });
 

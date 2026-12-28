@@ -72,6 +72,10 @@ export const orgs = sqliteTable("orgs", {
   name: text("name").notNull(),
   /** People signed in with this Google Workspace domain may join without an invite. */
   allowedDomain: text("allowed_domain"),
+  /** Decides when days, weeks and months begin on leaderboards. */
+  timezone: text("timezone").notNull().default("UTC"),
+  /** When off, only managers see each person's usage. */
+  showsIndividuals: integer("shows_individuals", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -86,6 +90,8 @@ export const orgMembers = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["owner", "admin", "member"] }).notNull(),
     joinedAt: integer("joined_at", { mode: "timestamp_ms" }).notNull(),
+    /** Shown on leaderboards instead of the real name, except to managers. */
+    nickname: text("nickname"),
   },
   (table) => [
     primaryKey({ columns: [table.orgId, table.userId] }),

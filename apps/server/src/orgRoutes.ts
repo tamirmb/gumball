@@ -1,14 +1,18 @@
+import { PERIODS } from "@tokencount/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import * as z from "zod";
 import { loadAccess } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
 import { forbidden, RequestError } from "./errors.js";
+import { describeGroupUsage } from "./groupUsage.js";
 import * as orgs from "./orgs.js";
+import { isTimezone } from "./periods.js";
 
 export type UserEnvironment = { Variables: { user: orgs.SignedInUser } };
 
 const name = z.string().trim().min(1).max(100);
 const id = z.string().min(1).max(100);
+const timezone = z.string().max(100).refine(isTimezone);
 const orgRole = z.enum(["owner", "admin", "member"]);
 const groupRole = z.enum(["admin", "member"]);
 const inviteToken = z.strictObject({ token: z.string().min(1).max(200) });
@@ -41,8 +45,8 @@ export function createOrgRoutes(
   routes.post("/orgs", async (context) => {
     const me = context.get("user");
     if (!canCreateOrg(me.email)) throw forbidden();
-    const input = await readBody(context, z.strictObject({ name }));
-    return context.json(orgs.createOrg(database, me.id, input.name), 201);
+    const input = await readBody(context, z.strictObject({ name, timezone: timezone.optional() }));
+    return context.json(orgs.createOrg(database, me.id, input), 201);
   });
 
   routes.get("/orgs/:orgId", (context) =>
@@ -52,9 +56,20 @@ export function createOrgRoutes(
   routes.patch("/orgs/:orgId", async (context) => {
     const changes = await readBody(
       context,
-      z.strictObject({ name: name.optional(), allowDomainJoin: z.boolean().optional() }),
+      z.strictObject({
+        name: name.optional(),
+        allowDomainJoin: z.boolean().optional(),
+        timezone: timezone.optional(),
+        showsIndividuals: z.boolean().optional(),
+      }),
     );
     orgs.updateOrg(database, accessFor(context, context.req.param("orgId")), context.get("user"), changes);
+    return context.body(null, 204);
+  });
+
+  routes.put("/orgs/:orgId/nickname", async (context) => {
+    const { nickname } = await readBody(context, z.strictObject({ nickname: name.nullable() }));
+    orgs.setNickname(database, accessFor(context, context.req.param("orgId")), nickname);
     return context.body(null, 204);
   });
 
@@ -106,6 +121,13 @@ export function createOrgRoutes(
     const access = accessFor(context, context.req.param("orgId"));
     orgs.joinGroup(database, access, context.req.param("groupId"));
     return context.body(null, 204);
+  });
+
+  routes.get("/orgs/:orgId/groups/:groupId/usage", (context) => {
+    const period = z.enum(PERIODS).safeParse(context.req.query("period"));
+    if (!period.success) throw new RequestError(400, "invalid_request");
+    const { orgId, groupId } = context.req.param();
+    return context.json(describeGroupUsage(database, accessFor(context, orgId), groupId, period.data));
   });
 
   routes.get("/orgs/:orgId/groups/:groupId/members", (context) => {

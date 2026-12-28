@@ -51,10 +51,14 @@ test("a newer parser corrects counts and an older one cannot undo that", async (
   expect(stored()[0]).toMatchObject({ outputTokens: 7, parserVersion: 2 });
 });
 
-test("rejects future hours without losing the valid ones", async () => {
+test("rejects impossible hours without losing the valid ones", async () => {
   const { deviceToken } = await linkDevice(await signIn("sam"));
-  const response = await upload(deviceToken, [{ ...bucket, hour: "2099-01-01T00:00:00Z" }, bucket]);
-  expect(await response.json()).toEqual({ accepted: 1, rejected: [{ index: 0, reason: "hour_in_future" }] });
+  const response = await upload(deviceToken, [
+    { ...bucket, hour: "2099-01-01T00:00:00Z" }, bucket, { ...bucket, hour: "0001-01-01T00:00:00Z" },
+  ]);
+  expect(await response.json()).toEqual({
+    accepted: 1, rejected: [{ index: 0, reason: "hour_in_future" }, { index: 2, reason: "hour_too_old" }],
+  });
   expect(stored()).toHaveLength(1);
 });
 

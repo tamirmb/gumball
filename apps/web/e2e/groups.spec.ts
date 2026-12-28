@@ -7,6 +7,19 @@ async function signedInPage(browser: Browser, person: string, path = "/"): Promi
   return page;
 }
 
+const openTab = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Group pages" }).getByRole("link", { name }).click();
+
+/** A million input tokens on Opus 5.6, which cost $4. */
+function yesterdaysBucket() {
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 13);
+  return {
+    hour: `${yesterday}:00:00Z`, sessionId: "alex-session", model: "claude-opus-5-6", entrypoint: "cli", speed: "standard",
+    inputTokens: 1_000_000, outputTokens: 0, thinkingTokens: 0, cacheReadTokens: 0, cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0, responseCount: 1, webSearchCount: 0, webFetchCount: 0,
+  };
+}
+
 test("an owner sets up subgroups, invites someone, and they choose what to share", async ({ browser, request }) => {
   const owner = await signedInPage(browser, "Sam");
   await owner.getByRole("link", { name: "New group" }).click();
@@ -14,12 +27,13 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await owner.getByRole("button", { name: "Create" }).click();
   await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();
 
+  await openTab(owner, "People");
   await owner.getByLabel("New subgroup").fill("Engineering");
   await owner.getByRole("button", { name: "Add", exact: true }).click();
-  await owner.getByRole("link", { name: "Engineering" }).click();
+  await owner.getByRole("navigation", { name: "Subgroups" }).getByRole("link", { name: "Engineering" }).click();
   await owner.getByLabel("New subgroup").fill("Vision");
   await owner.getByRole("button", { name: "Add", exact: true }).click();
-  await owner.getByRole("link", { name: "Vision" }).click();
+  await owner.getByRole("navigation", { name: "Subgroups" }).getByRole("link", { name: "Vision" }).click();
   await expect(owner.getByRole("navigation", { name: "Parent groups" })).toContainText("Acme/Engineering");
   await owner.getByRole("button", { name: "Create invite link" }).click();
   const link = await owner.getByTestId("invite-link").innerText();
@@ -28,9 +42,14 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(member.getByText("Acme and its subgroup Vision")).toBeVisible();
   await member.getByRole("button", { name: "Join Acme" }).click();
   await expect(member.getByText("You are not sharing any usage with Acme yet.")).toBeVisible();
-  await expect(member.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+  await openTab(member, "People");
   await expect(member.getByRole("button", { name: "Create invite link" })).toHaveCount(0);
   await expect(member.getByText("sam@example.com")).toHaveCount(0);
+  await openTab(member, "Settings");
+  await expect(member.getByLabel("Group name")).toHaveCount(0);
+  await member.getByLabel("Nickname").fill("Night Owl");
+  await member.getByRole("button", { name: "Save" }).click();
+  await expect(member.getByRole("button", { name: "Use my name" })).toBeVisible();
 
   // Approving needs an explicit sharing answer.
   // Like the real collector, this request carries no browser cookies.
@@ -47,9 +66,23 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
     data: { deviceCode: code.device_code, deviceName: "Alex laptop" },
   });
   expect(linked.status()).toBe(200);
+  const { deviceToken } = (await linked.json()) as { deviceToken: string };
+  const uploaded = await request.post("/api/v1/usage", {
+    headers: { Authorization: `Bearer ${deviceToken}` },
+    data: { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion: 1, buckets: [yesterdaysBucket()] },
+  });
+  expect(await uploaded.json()).toEqual({ accepted: 1, rejected: [] });
 
   await owner.goto("/");
   await owner.getByRole("navigation").getByRole("link", { name: "Acme" }).click();
+  await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("1Alex (Night Owl)$4.00");
+  await owner.getByLabel("Metric").selectOption("Tokens");
+  await owner.getByLabel("Rank").selectOption("Subgroups");
+  await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");
+  await openTab(owner, "Overview");
+  await expect(owner.getByText("1 of 2")).toBeVisible();
+  await expect(owner.getByRole("figure").filter({ hasText: "Tokens per day" })).toBeVisible();
+  await openTab(owner, "People");
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Yes");
   await expect(owner.getByRole("row", { name: /Sam/ })).toContainText("Not yet");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1");

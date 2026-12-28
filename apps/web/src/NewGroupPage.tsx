@@ -17,7 +17,7 @@ export function NewGroupPage() {
           disabled={create.isPending}
           onSubmit={(name) =>
             create.mutate(
-              { method: "POST", path: "/orgs", body: { name } },
+              { method: "POST", path: "/orgs", body: { name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } },
               { onSuccess: ({ id }) => navigate({ to: "/groups/$orgId", params: { orgId: id } }) },
             )
           }

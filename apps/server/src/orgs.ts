@@ -11,8 +11,8 @@ import type {
   OrgMember,
   OrgRole,
 } from "@tokencount/shared";
-import { and, count, eq, gt, sql } from "drizzle-orm";
-import { withDescendants, type Access, type Group } from "./access.js";
+import { and, count, eq, gt, ne, sql } from "drizzle-orm";
+import { loadGroupPeople, withDescendants, type Access, type Group } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
 import { deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "./db/schema.js";
 import { forbidden, notFound, RequestError } from "./errors.js";
@@ -47,11 +47,15 @@ export function describeMe(database: AppDatabase, me: SignedInUser, canCreateOrg
   return { canCreateOrg, orgs: mine, joinableOrgs };
 }
 
-export function createOrg(database: AppDatabase, ownerId: string, name: string): { id: string } {
+export function createOrg(
+  database: AppDatabase,
+  ownerId: string,
+  input: { name: string; timezone?: string },
+): { id: string } {
   const id = randomUUID();
   const now = new Date();
   database.transaction((transaction) => {
-    transaction.insert(orgs).values({ id, name, createdAt: now }).run();
+    transaction.insert(orgs).values({ id, ...input, createdAt: now }).run();
     transaction.insert(groups).values({ id: randomUUID(), orgId: id, name: ROOT_GROUP_NAME }).run();
     transaction.insert(orgMembers).values({ orgId: id, userId: ownerId, role: "owner", joinedAt: now }).run();
   });
@@ -70,22 +74,20 @@ export function joinOrgByDomain(database: AppDatabase, orgId: string, me: Signed
 
 export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
   const org = database.select().from(orgs).where(eq(orgs.id, access.orgId)).get()!;
-  const everyone = database
-    .select({ value: count() })
+  const me = database
+    .select({ nickname: orgMembers.nickname })
     .from(orgMembers)
-    .where(eq(orgMembers.orgId, access.orgId))
-    .get()!.value;
-  const memberships = database.select().from(groupMembers).where(eq(groupMembers.orgId, access.orgId)).all();
-  const countMembers = (group: Group) => {
-    if (group.parentId === null) return everyone;
-    const included = withDescendants(access.groups, [group.id]);
-    return new Set(memberships.filter(({ groupId }) => included.has(groupId)).map(({ userId }) => userId)).size;
-  };
+    .where(and(eq(orgMembers.orgId, access.orgId), eq(orgMembers.userId, access.userId)))
+    .get()!;
+  const peopleIn = loadGroupPeople(database, access);
   return {
     id: org.id,
     name: org.name,
     role: access.role,
     allowedDomain: org.allowedDomain,
+    timezone: org.timezone,
+    showsIndividuals: org.showsIndividuals,
+    myNickname: me.nickname,
     groups: access.groups
       .map((group) => ({
         id: group.id,
@@ -93,7 +95,7 @@ export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
         // The root group stands for the whole org, so it carries the org's name.
         name: group.parentId === null ? org.name : group.name,
         allowSelfJoin: group.allowSelfJoin,
-        memberCount: countMembers(group),
+        memberCount: peopleIn(group).size,
         myRole: access.groupRoles.get(group.id) ?? null,
         canManage: access.canManage(group.id),
       }))
@@ -105,15 +107,15 @@ export function updateOrg(
   database: AppDatabase,
   access: Access,
   me: SignedInUser,
-  changes: { name?: string; allowDomainJoin?: boolean },
+  { allowDomainJoin, ...changes }: { name?: string; allowDomainJoin?: boolean; timezone?: string; showsIndividuals?: boolean },
 ): void {
   access.requireOwner();
   // Owners can only open the org to a domain Google has confirmed they belong to.
-  if (changes.allowDomainJoin && !me.hostedDomain) throw new RequestError(400, "no_workspace_domain");
+  if (allowDomainJoin && !me.hostedDomain) throw new RequestError(400, "no_workspace_domain");
   const allowedDomain =
-    changes.allowDomainJoin === undefined ? undefined : changes.allowDomainJoin ? me.hostedDomain : null;
-  if (changes.name === undefined && allowedDomain === undefined) return;
-  database.update(orgs).set({ name: changes.name, allowedDomain }).where(eq(orgs.id, access.orgId)).run();
+    allowDomainJoin === undefined ? undefined : allowDomainJoin ? me.hostedDomain : null;
+  if ([...Object.values(changes), allowedDomain].every((value) => value === undefined)) return;
+  database.update(orgs).set({ ...changes, allowedDomain }).where(eq(orgs.id, access.orgId)).run();
 }
 
 // ---- Org members
@@ -148,6 +150,25 @@ function orgRoleOf(database: AppDatabase, orgId: string, userId: string): OrgRol
     .get();
   if (!member) throw notFound();
   return member.role;
+}
+
+/** People choose their own nickname. It must not look like someone else in the org. */
+export function setNickname(database: AppDatabase, access: Access, nickname: string | null): void {
+  const others = database
+    .select({ name: user.name, nickname: orgMembers.nickname })
+    .from(orgMembers)
+    .innerJoin(user, eq(user.id, orgMembers.userId))
+    .where(and(eq(orgMembers.orgId, access.orgId), ne(orgMembers.userId, access.userId)))
+    .all();
+  const wanted = nickname?.toLowerCase();
+  if (wanted && others.some((other) => [other.name, other.nickname].some((taken) => taken?.toLowerCase() === wanted))) {
+    throw new RequestError(409, "nickname_taken");
+  }
+  database
+    .update(orgMembers)
+    .set({ nickname })
+    .where(and(eq(orgMembers.orgId, access.orgId), eq(orgMembers.userId, access.userId)))
+    .run();
 }
 
 /** An org without an owner could never be managed again. */

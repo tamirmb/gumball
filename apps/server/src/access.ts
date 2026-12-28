@@ -71,6 +71,21 @@ export class Access {
   }
 }
 
+/** Returns a lookup for the people in a group, including its subgroups, each once. */
+export function loadGroupPeople(database: AppDatabase, access: Access): (group: Group) => Set<string> {
+  const everyone = database
+    .select({ userId: orgMembers.userId })
+    .from(orgMembers)
+    .where(eq(orgMembers.orgId, access.orgId))
+    .all();
+  const memberships = database.select().from(groupMembers).where(eq(groupMembers.orgId, access.orgId)).all();
+  return (group) => {
+    if (group.parentId === null) return new Set(everyone.map(({ userId }) => userId));
+    const included = withDescendants(access.groups, [group.id]);
+    return new Set(memberships.filter(({ groupId }) => included.has(groupId)).map(({ userId }) => userId));
+  };
+}
+
 /** Fails with "not found" for non-members, so they cannot tell which orgs exist. */
 export function loadAccess(database: AppDatabase, orgId: string, userId: string): Access {
   const membership = database

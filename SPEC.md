@@ -75,8 +75,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - **Leaderboard on every group page:**
   - **Metric toggle:** API-equivalent cost (the default), or raw tokens.
   - **Token breakdown:** split by type (input, output, cache read, cache write, reasoning).
-  - **Time windows:** today, week, month, all-time, or custom. Computed in the group's timezone.
-  - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
+  - **Time windows:** today, this week, this month, last 30 days or all time, in the group's timezone. Custom ranges come later.
+  - **Filters (later):** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
   - **Ranking modes:** individual ranking, and ranking by subgroup (department against department).
 - **Overview on every group page:**
   - totals and trend over time
@@ -87,8 +87,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - **Member privacy:**
   - opt in once per device and top-level group, when linking the device. The answer covers its subgroups too.
   - sharing starts at approval, with a checkbox to include the previous 30 days
-  - pseudonymous display option
-  - per-group setting for whether individual rows or only aggregates are shown to members (admins always see individuals)
+  - optional nickname, shown to members instead of the real name
+  - a setting on the top-level group for whether members see individual rows or only totals (managers always see individuals)
 - **Admin reporting:** CSV export.
 - **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates and future timestamps.
 - **Account controls:** data export, and deletion of devices, accounts and data.

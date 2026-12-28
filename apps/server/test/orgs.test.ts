@@ -87,6 +87,9 @@ describe("permissions", () => {
     ["invite to the org", [201, 201, 403, 403, 404], () => ["POST", "/invites", { groupId: root }]],
     ["invite to Vision", [201, 201, 201, 403, 404], () => ["POST", "/invites", { groupId: vision }]],
     ["invite to Sales", [201, 201, 403, 403, 404], () => ["POST", "/invites", { groupId: sales }]],
+    ["see the usage of a group they are not in", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/usage?period=all`]],
+    ["hide individuals", [204, 403, 403, 403, 404], () => ["PATCH", "", { showsIndividuals: false }]],
+    ["choose their own nickname", [204, 204, 204, 204, 404], () => ["PUT", "/nickname", { nickname: "Ghost" }]],
     ["join a closed group", [403, 403, 403, 403, 404], () => ["POST", `/groups/${sales}/join`]],
   ];
   const checks = cases.flatMap(([action, statuses, build]) =>
@@ -108,6 +111,7 @@ describe("permissions", () => {
       ["PUT", `/groups/${sales}/members/${idOf("olga")}`, { role: "admin" }],
       ["PUT", `/groups/${otherRoot}/members/${idOf("sue")}`, { role: "admin" }],
       ["GET", `/groups/${sales}/members`],
+      ["GET", `/groups/${sales}/usage?period=all`],
       ["POST", "/invites", { groupId: sales }],
       ["DELETE", `/invites/${inviteId}`],
       ["DELETE", `/members/${idOf("sue")}`],
