@@ -43,6 +43,13 @@
       "when": 1798497539390,
       "tag": "0005_group_anonymity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798498599035,
+      "tag": "0006_remove_subgroups",
+      "breakpoints": true
     }
   ]
 }

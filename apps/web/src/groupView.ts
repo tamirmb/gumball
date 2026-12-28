@@ -4,18 +4,15 @@ import { PERIODS, type Period } from "@tokencount/shared";
 
 const TABS = ["leaderboard", "overview", "people", "settings"] as const;
 const METRICS = ["cost", "tokens"] as const;
-const RANKINGS = ["people", "subgroups"] as const;
 
 export type Tab = (typeof TABS)[number];
 export type Metric = (typeof METRICS)[number];
-export type Ranking = (typeof RANKINGS)[number];
 
 /** Anything left out has its default value. */
 export interface GroupView {
   tab?: Tab;
   period?: Period;
   metric?: Metric;
-  rank?: Ranking;
   /** The first and last day of a custom range, which replaces the period. */
   from?: string;
   to?: string;
@@ -23,8 +20,8 @@ export interface GroupView {
   app?: string;
 }
 
-export const DEFAULT_VIEW: Required<Pick<GroupView, "tab" | "period" | "metric" | "rank">> = {
-  tab: "leaderboard", period: "30days", metric: "cost", rank: "people",
+export const DEFAULT_VIEW: Required<Pick<GroupView, "tab" | "period" | "metric">> = {
+  tab: "leaderboard", period: "30days", metric: "cost",
 };
 
 export const PERIOD_NAMES: Record<Period, string> = {
@@ -52,7 +49,6 @@ export function readView(search: Record<string, unknown>): GroupView {
     tab: pick(TABS, search.tab, DEFAULT_VIEW.tab),
     period: pick(PERIODS, search.period, DEFAULT_VIEW.period),
     metric: pick(METRICS, search.metric, DEFAULT_VIEW.metric),
-    rank: pick(RANKINGS, search.rank, DEFAULT_VIEW.rank),
   };
 }
 

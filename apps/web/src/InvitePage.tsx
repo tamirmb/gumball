@@ -24,12 +24,10 @@ export function InvitePage() {
       </CenteredPage>
     );
   }
-  const { orgName, groupName } = preview.data;
+  const { orgName } = preview.data;
   return (
     <CenteredPage title={`Join ${orgName}`}>
-      <p>
-        {groupName ? `You will join ${orgName} and its subgroup ${groupName}.` : `You will become a member of ${orgName}.`}
-      </p>
+      <p>You will become a member of {orgName}.</p>
       <Note icon="hidden">Joining does not share your usage. You choose that separately for each device.</Note>
       <Button
         variant="primary"

@@ -27,7 +27,7 @@ export function NewGroupPage() {
     <Layout>
       <section className="stack-2">
         <h1>New group</h1>
-        <p className="prose">You will be its owner. You can invite people and add subgroups, such as departments and teams, next.</p>
+        <p className="prose">You will be its owner. You can invite people next.</p>
         <form
           className="stack-2"
           style={{ maxWidth: "28rem" }}

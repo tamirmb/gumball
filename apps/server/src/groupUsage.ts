@@ -1,17 +1,14 @@
 // The numbers behind a group's leaderboard and overview.
-import { totalTokens, type GroupOverview, type GroupUsage, type SubgroupUsage, type UsageQuery, type UsageTotals } from "@tokencount/shared";
+import { totalTokens, type GroupOverview, type GroupUsage, type UsageQuery, type UsageTotals } from "@tokencount/shared";
 import { and, countDistinct, desc, eq, gt, gte, inArray, lt, sum } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { loadGroupPeople, type Access } from "./access.js";
+import { loadOrgPeople, type Access } from "./access.js";
 import { formatCsv } from "./csv.js";
 import type { AppDatabase } from "./db/database.js";
 import { deviceShares, orgMembers, orgs, usageBuckets, user } from "./db/schema.js";
 import { createTrend, localDay, rangeOfDays, startOfPeriod } from "./periods.js";
 import { costOf, type PricedUsage } from "./pricing.js";
 import { findProblem } from "./unusualUsage.js";
-
-/** With individuals hidden, totals for fewer people than this would reveal someone's usage. */
-const SMALLEST_VISIBLE_CROWD = 3;
 
 const MOST_UNUSUAL_HOURS = 50;
 
@@ -59,11 +56,9 @@ const named = (totals: Map<string, UsageTotals>) =>
 const isShared = and(eq(deviceShares.deviceId, usageBuckets.deviceId), eq(deviceShares.userId, usageBuckets.userId));
 
 /** Decides which stored usage a group may see for a query. Every report must go through this. */
-function selectUsage(database: AppDatabase, access: Access, groupId: string, query: UsageQuery) {
-  const group = access.group(groupId);
-  const { timezone, showsIndividuals } = database.select().from(orgs).where(eq(orgs.id, access.orgId)).get()!;
-  const peopleIn = loadGroupPeople(database, access);
-  const people = peopleIn(group);
+function selectUsage(database: AppDatabase, access: Access, query: UsageQuery) {
+  const { timezone, showsIndividuals, anonymizesPeople } = database.select().from(orgs).where(eq(orgs.id, access.orgId)).get()!;
+  const people = loadOrgPeople(database, access);
   const { start, end } =
     "period" in query
       ? { start: startOfPeriod(query.period, timezone, new Date()), end: undefined }
@@ -82,20 +77,14 @@ function selectUsage(database: AppDatabase, access: Access, groupId: string, que
     query.model === undefined ? undefined : eq(usageBuckets.model, query.model),
     query.app === undefined ? undefined : eq(usageBuckets.entrypoint, query.app),
   );
-  return { timezone, showsIndividuals, peopleIn, people, start, end, isInPeriod, isIncluded };
+  return { timezone, showsIndividuals, anonymizesPeople, people, start, end, isInPeriod, isIncluded };
 }
 
-/** Whether this group, or any group above it, hides names on its leaderboard. */
-function isAnonymized(access: Access, groupId: string): boolean {
-  const group = access.group(groupId);
-  return group.anonymizesPeople || (group.parentId !== null && isAnonymized(access, group.parentId));
-}
-
-export function describeGroupUsage(database: AppDatabase, access: Access, groupId: string, query: UsageQuery): GroupUsage {
+export function describeGroupUsage(database: AppDatabase, access: Access, query: UsageQuery): GroupUsage {
   const now = new Date();
-  const canManage = access.canManage(groupId);
-  const { timezone, showsIndividuals, peopleIn, people, start, end, isInPeriod, isIncluded } = selectUsage(
-    database, access, groupId, query,
+  const canManage = access.isOrgAdmin;
+  const { timezone, showsIndividuals, anonymizesPeople, people, start, end, isInPeriod, isIncluded } = selectUsage(
+    database, access, query,
   );
   const byPerson = database
     .select({ userId: usageBuckets.userId, ...counts })
@@ -126,38 +115,14 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
     activeDays.set(userId, days.add(localDay(hour, timezone)));
   }
   const areIndividualsHidden = !showsIndividuals && !canManage;
-  const arePeopleAnonymous = !canManage && isAnonymized(access, groupId);
-  const isTooFew = (active: number) => areIndividualsHidden && active > 0 && active < SMALLEST_VISIBLE_CROWD;
-
-  const summarize = (id: string | null, name: string | null, members: Set<string>): SubgroupUsage => {
-    const activePeople = [...members].filter((userId) => activeDays.has(userId)).length;
-    const isHidden = isTooFew(activePeople);
-    return {
-      id,
-      name,
-      memberCount: members.size,
-      activePeople,
-      sessions: isHidden ? null : [...members].reduce((count, userId) => count + (sessions.get(userId) ?? 0), 0),
-      usage: isHidden ? null : addUp(byPerson.filter(({ userId }) => members.has(userId))),
-    };
-  };
-  const subgroups = access.groups
-    .filter(({ parentId }) => parentId === groupId)
-    .map((subgroup) => summarize(subgroup.id, subgroup.name, peopleIn(subgroup)));
-  if (subgroups.length > 0) {
-    const placed = access.groups.filter(({ parentId }) => parentId === groupId).map(peopleIn);
-    const remaining = new Set([...people].filter((userId) => !placed.some((members) => members.has(userId))));
-    if (remaining.size > 0) subgroups.push(summarize(null, null, remaining));
-  }
-
-  const areFiltersHidden = isTooFew(new Set(available.map(({ userId }) => userId)).size);
-  const optionsFrom = (names: string[]) => (areFiltersHidden ? [] : [...new Set(names)].sort());
+  const arePeopleAnonymous = !canManage && anonymizesPeople;
+  // Without individuals, members get nothing at all: even the list of models used could single someone out.
+  const optionsFrom = (names: string[]) => (areIndividualsHidden ? [] : [...new Set(names)].sort());
   return {
     timezone,
     areIndividualsHidden,
     arePeopleAnonymous,
     people: areIndividualsHidden ? [] : listPeople(),
-    subgroups,
     filters: {
       models: optionsFrom(available.map(({ model }) => model)),
       apps: optionsFrom(available.map(({ entrypoint }) => entrypoint)),
@@ -253,9 +218,9 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
 }
 
 /** One line per person, day, model and app. Names people, so it is only for the group's managers. */
-export function exportGroupUsage(database: AppDatabase, access: Access, groupId: string, query: UsageQuery): string {
-  access.managedGroup(groupId);
-  const { timezone, isIncluded } = selectUsage(database, access, groupId, query);
+export function exportGroupUsage(database: AppDatabase, access: Access, query: UsageQuery): string {
+  access.requireOrgAdmin();
+  const { timezone, isIncluded } = selectUsage(database, access, query);
   const rows = database
     .select({ name: user.name, email: user.email, hour: usageBuckets.hour, entrypoint: usageBuckets.entrypoint, ...counts })
     .from(usageBuckets).innerJoin(deviceShares, isShared).innerJoin(user, eq(user.id, usageBuckets.userId))

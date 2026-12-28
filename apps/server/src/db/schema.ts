@@ -78,6 +78,8 @@ export const orgs = sqliteTable("orgs", {
   timezone: text("timezone").notNull().default("UTC"),
   /** When off, only managers see each person's usage. */
   showsIndividuals: integer("shows_individuals", { mode: "boolean" }).notNull().default(true),
+  /** Members see "Anonymous" instead of other people's names on the leaderboard. Managers still see them. */
+  anonymizesPeople: integer("anonymizes_people", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -101,72 +103,18 @@ export const orgMembers = sqliteTable(
   ],
 );
 
-/**
- * Departments and teams. Each org has one root group, the only one without a
- * parent. Everyone in the org belongs to it, so its members are never stored.
- */
-export const groups = sqliteTable(
-  "groups",
+export const invites = sqliteTable(
+  "invites",
   {
     id: text("id").primaryKey(),
     orgId: text("org_id")
       .notNull()
       .references(() => orgs.id, { onDelete: "cascade" }),
-    parentId: text("parent_id"),
-    name: text("name").notNull(),
-    allowSelfJoin: integer("allow_self_join", { mode: "boolean" }).notNull().default(false),
-    /** Hides names on the leaderboard from members here and in every group below. Managers still see them. */
-    anonymizesPeople: integer("anonymizes_people", { mode: "boolean" }).notNull().default(false),
-  },
-  (table) => [
-    uniqueIndex("groups_org_id_id_idx").on(table.orgId, table.id),
-    uniqueIndex("groups_one_root_idx").on(table.orgId).where(sql`parent_id IS NULL`),
-    // Including the org in the key makes a parent from another org impossible.
-    foreignKey({ columns: [table.orgId, table.parentId], foreignColumns: [table.orgId, table.id] }),
-  ],
-);
-
-export const groupMembers = sqliteTable(
-  "group_members",
-  {
-    orgId: text("org_id").notNull(),
-    groupId: text("group_id").notNull(),
-    userId: text("user_id").notNull(),
-    role: text("role", { enum: ["admin", "member"] }).notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.groupId, table.userId] }),
-    index("group_members_org_id_user_id_idx").on(table.orgId, table.userId),
-    // Leaving the org also removes the person from all of its groups.
-    foreignKey({
-      columns: [table.orgId, table.userId],
-      foreignColumns: [orgMembers.orgId, orgMembers.userId],
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [table.orgId, table.groupId],
-      foreignColumns: [groups.orgId, groups.id],
-    }).onDelete("cascade"),
-  ],
-);
-
-export const invites = sqliteTable(
-  "invites",
-  {
-    id: text("id").primaryKey(),
-    orgId: text("org_id").notNull(),
-    /** The root group for an invite to the org as a whole. */
-    groupId: text("group_id").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     remainingUses: integer("remaining_uses").notNull(),
   },
-  (table) => [
-    index("invites_org_id_group_id_idx").on(table.orgId, table.groupId),
-    foreignKey({
-      columns: [table.orgId, table.groupId],
-      foreignColumns: [groups.orgId, groups.id],
-    }).onDelete("cascade"),
-  ],
+  (table) => [index("invites_org_id_idx").on(table.orgId)],
 );
 
 /** The owner's consent for one org to see one device's usage. */

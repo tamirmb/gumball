@@ -24,7 +24,7 @@ function yesterdaysBucket() {
   };
 }
 
-test("an owner sets up subgroups, invites someone, and they choose what to share", async ({ browser, request }) => {
+test("an owner sets up a group, invites someone, and they choose what to share", async ({ browser, request }) => {
   const owner = await signedInPage(browser, "Sam");
   await owner.getByRole("link", { name: "My groups" }).click();
   await owner.getByRole("link", { name: "New group" }).click();
@@ -35,24 +35,16 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(owner).toHaveURL(/\/groups\/acme-inc(\?|$)/);
 
   await openTab(owner, "People");
-  await owner.getByLabel("New subgroup").fill("Engineering");
-  await owner.getByRole("button", { name: "Add", exact: true }).click();
-  await owner.getByRole("navigation", { name: "Subgroups" }).getByRole("link", { name: "Engineering" }).click();
-  await owner.getByLabel("New subgroup").fill("Vision");
-  await owner.getByRole("button", { name: "Add", exact: true }).click();
-  await owner.getByRole("navigation", { name: "Subgroups" }).getByRole("link", { name: "Vision" }).click();
-  await expect(owner.getByRole("navigation", { name: "Parent groups" })).toContainText("Acme/Engineering");
   await owner.getByRole("button", { name: "Create invite link" }).click();
   const link = await owner.getByTestId("invite-link").innerText();
 
   const member = await signedInPage(browser, "Alex", new URL(link).pathname + new URL(link).search);
-  await expect(member.getByText("Acme and its subgroup Vision")).toBeVisible();
+  await expect(member.getByText("You will become a member of Acme.")).toBeVisible();
   await member.getByRole("button", { name: "Join Acme" }).click();
   await expect(member.getByText("You are not sharing any usage with Acme yet.")).toBeVisible();
   // Members only get the leaderboard, and settings for themselves.
   await expect(member.getByRole("navigation", { name: "Group pages" }).getByRole("link")).toHaveText(["Leaderboard", "Settings"]);
   await openTab(member, "Settings");
-  await expect(member.getByRole("row", { name: /Vision/ })).toContainText("Member");
   await expect(member.getByLabel("Group name")).toHaveCount(0);
   await member.getByLabel("Nickname").fill("Night Owl");
   await member.getByRole("button", { name: "Save" }).click();
@@ -86,16 +78,17 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(owner.getByRole("alert")).toContainText("You are still in Acme. Every group with other people in it needs an owner.");
   await owner.getByRole("cell").getByRole("link", { name: "Acme" }).click();
   await expect(owner).toHaveURL(/\/groups\/acme-inc(\?|$)/);
-  await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("1Alex (Night Owl)$4.00");
-  await choose(owner, "Rank", "Subgroups");
-  await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");
+  const alexRow = owner.getByRole("row", { name: /Alex/ });
+  await expect(alexRow.getByRole("cell").nth(1)).toHaveText("AlexNight Owl");
+  await expect(alexRow).toContainText("$4.00");
+  await expect(owner.getByRole("columnheader", { name: "Responses" })).toHaveCount(0);
   await owner.getByLabel("Period").selectOption("Custom range");
   await owner.getByLabel("From").fill("2025-03-01");
   await owner.getByLabel("To", { exact: true }).fill("2025-03-31");
   await owner.getByRole("button", { name: "Apply" }).click();
-  await expect(owner.getByRole("row", { name: /Engineering/ })).not.toContainText("1M");
+  await expect(owner.getByText("No shared usage in this period")).toBeVisible();
   await owner.getByLabel("Period").selectOption("Last 30 days");
-  await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");
+  await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("1M");
   const download = owner.waitForEvent("download");
   await owner.getByRole("link", { name: "Download CSV" }).click();
   expect(readFileSync(await (await download).path(), "utf8")).toContain(",Alex,alex@example.com,claude-opus-5-6,");
@@ -106,15 +99,17 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await openTab(owner, "People");
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Sharing");
   await expect(owner.getByRole("row", { name: /Sam/ })).toContainText("Not yet");
-  await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1");
 
   await openTab(owner, "Settings");
-  const hideNames = owner.getByLabel("Hide names on leaderboards from members, here and in every subgroup");
+  const hideNames = owner.getByLabel("Hide names on the leaderboard from members");
   await hideNames.click();
   await expect(hideNames).toBeChecked();
   await member.goto("/groups/acme-inc");
-  await expect(member.getByText("This group hides names from members.")).toBeVisible();
-  await expect(member.getByRole("row", { name: /Alex/ })).toContainText("You");
+  await expect(member.getByText("Anonymous leaderboard")).toBeVisible();
+  await expect(member.getByRole("columnheader", { name: "Name" })).toHaveCount(0);
+  await expect(member.getByRole("row", { name: /You/ })).toContainText("$4.00");
+  await openTab(owner, "Leaderboard");
+  await expect(owner.getByRole("columnheader", { name: "Name" })).toHaveCount(1);
   await openTab(owner, "People");
 
   await member.goto("/");
@@ -126,17 +121,6 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(member.getByLabel("Acme")).toHaveValue("private");
   await owner.reload();
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Not yet");
-
-  const subgroups = owner.getByRole("navigation", { name: "Subgroups" });
-  await subgroups.getByRole("link", { name: "Engineering" }).click();
-  await subgroups.getByRole("link", { name: "Vision" }).click();
-  await openTab(owner, "Settings");
-  const inherited = owner.getByLabel("Names are hidden from members, because a group above this one hides them");
-  await expect(inherited).toBeChecked();
-  await expect(inherited).toBeDisabled();
-  await owner.getByRole("button", { name: "Delete Vision" }).click();
-  await owner.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();
 
   // Opening it by ID first leaves the old address in the page's memory.
   const openFromList = async () => {

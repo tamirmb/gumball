@@ -53,8 +53,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Core entities
 
 - **User:** identity, devices, display name, and privacy settings.
-- **Group:** the only thing people create. A top-level group (a company, or a circle of friends) can contain subgroups, such as departments and teams. Top-level groups never see each other's data.
-- **Leaderboard and overview:** parts of every group's page, not things to create, name or save.
+- **Group:** the only thing people create, such as a company or a circle of friends. Groups never see each other's data. Subgroups (departments and teams) are left out for now and may come back later.
+- **Leaderboard and overview:** parts of a group's page, not things to create, name or save.
 - **Usage bucket:** hourly aggregated usage for one session, model and entrypoint. Tied to a user and a device, and tagged with its source.
 
 ## Authentication
@@ -67,30 +67,26 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 
 - **Group management:**
   - create groups, invite links, and domain-restricted auto-join
-  - optional custom address for a top-level group, chosen when creating it or later in its settings. Free for now, but built so it can become a paid feature.
-  - **Subgroups are created and managed in the web UI:**
-    - Admins create and nest subgroups and assign members.
-    - A subgroup can optionally let members join it themselves.
+  - optional custom address for a group, chosen when creating it or later in its settings. Free for now, but built so it can become a paid feature.
   - No CSV import or directory sync in the MVP.
-- **Roles:** owner, admin and member of a top-level group, plus subgroup admins.
-- **Leaderboard on every group page:**
+- **Roles:** owner, admin and member of a group.
+- **Leaderboard on the group page:**
   - **Order:** by API-equivalent cost, with raw tokens in the next column. The overview can switch its charts between the two.
   - **Token breakdown:** split by type (input, output, cache read, cache write, reasoning).
   - **Time windows:** today, this week, this month, last 30 days or all time, in the group's timezone. Or any range of days.
   - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
-  - **Ranking modes:** individual ranking, and ranking by subgroup (department against department).
-- **Overview on every group page, for the people who manage it:**
+- **Overview on the group page, for its owners and admins:**
   - totals and trend over time
   - adoption: active users out of members, per day and per week
   - entrypoint mix and model mix
   - sessions, messages and active days per member
-- **Visibility (MVP):** everyone in a top-level group can open its page and the pages of its subgroups. Nobody else can. Unlisted and public come in Phase 2.
+- **Visibility (MVP):** everyone in a group can open its page. Nobody else can. Unlisted and public come in Phase 2.
 - **Member privacy:**
-  - opt in once per device and top-level group, when linking the device. The answer covers its subgroups too.
+  - opt in once per device and group, when linking the device.
   - sharing starts at approval, with a checkbox to include the previous 30 days
   - optional nickname, shown to members instead of the real name
-  - a setting on the top-level group for whether members see individual rows or only totals (managers always see individuals)
-  - a setting on any group to show members "Anonymous" instead of names on its leaderboard and those of its subgroups (managers and the person themselves still see names)
+  - a setting for whether members see the leaderboard at all (owners and admins always do)
+  - a setting to show members "Anonymous" instead of names on the leaderboard (owners, admins and the person themselves still see names)
 - **Admin reporting:** CSV export.
 - **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates and future timestamps.
 - **Account controls:** data export, and deletion of devices, accounts and data.
@@ -117,5 +113,5 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - claude.ai and desktop chat: not counted.
 - Claude Code on the web: excluded from the MVP.
 - Upload granularity: aggregated buckets (hourly, see Data source).
-- Departments: created in the web UI. No CSV import or directory sync.
+- Departments: left out for now. No CSV import or directory sync.
 - Auth: Google only for the MVP.

@@ -127,19 +127,17 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 
 Better Auth owns its tables for users, sign-in accounts, sessions and device codes. We own:
 
-The site only speaks of groups and subgroups. In the code, a top-level group is an **org**: the boundary that keeps one company or circle of friends from seeing another's data.
+The site only speaks of groups. In the code, a group is an **org**: the boundary that keeps one company or circle of friends from seeing another's data.
 
-- **orgs:** name, optional custom address, allowed Google domain, timezone, whether members see individuals
+- **orgs:** name, optional custom address, allowed Google domain, timezone, whether members see individuals, whether names are hidden
 - **org_members:** org, user, role (owner, admin, member), nickname
-- **groups:** org, parent group, name, allows self-join
-- **group_members:** group, user, role (admin, member)
-- **invites:** org, group (the root group for a top-level invite), hashed token, expiry, remaining uses
+- **invites:** org, hashed token, expiry, remaining uses
 - **devices:** user, name, hashed token, collector version, last sync, revoked date
 - **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
 - **pending_device_shares:** the choices made while approving a login, until the collector picks it up
 - **usage_buckets:** the fields in section 4, plus user, device, source and parser version
 
-Every org gets a root group containing all of its members. Its membership is implied, not stored, and the site shows it under the org's name. Foreign keys include the org ID, so the database itself rejects links between orgs. Leaderboards and overviews are queries over a group, not stored, so "whole company" is not a special case.
+Leaderboards and overviews are queries over an org's members, not stored. Subgroups were removed in migration `0006`, which dropped the `groups` and `group_members` tables. Adding them back means new tables and a new migration.
 
 Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 
@@ -155,15 +153,15 @@ Prices live in `apps/server/src/pricing.ts`, by model and speed. Cost is calcula
 ## 7. Leaderboard queries
 
 1. Check that the viewer belongs to the org.
-2. Find the group's members, including subgroups, counting each person once.
-3. Turn the time window into UTC start and end times using the top-level group's timezone.
+2. Find the org's members.
+3. Turn the time window into UTC start and end times using the org's timezone.
 4. Sum matching buckets from devices shared with this org, starting with the first full hour after sharing began.
-5. Apply the model and app filters, if any. When individuals are hidden, the minimum of 3 active people applies to the filtered result too.
+5. Apply the model and app filters, if any.
 6. Apply nicknames and visibility rules **on the server**. The site ranks what it receives, so switching metric needs no request.
 
 Trend charts sum by UTC hour in SQL, then combine hours into local hours, days or months in code, which handles daylight saving changes. In timezones offset by 30 or 45 minutes, usage near midnight can land on the adjacent day.
 
-Reports use **current** group membership. Someone in two departments counts toward both, so department totals can add up to more than the company total.
+Reports use **current** membership: someone who leaves drops out of past periods too.
 
 There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
 
@@ -175,7 +173,7 @@ Google sign-in through Better Auth. In the company deployment, the provider-leve
 
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
-An org can have a custom address, such as `/groups/acme`, set when creating it or later by an owner. It is unique and works in place of the org ID in every org route. After a change the old address stops working and anyone can take it. Links by ID always work. The IDs of orgs and groups are 24 random lowercase letters and digits, and addresses are at most 20 characters, so neither can be mistaken for the other.
+An org can have a custom address, such as `/groups/acme`, set when creating it or later by an owner. It is unique and works in place of the org ID in every org route. After a change the old address stops working and anyone can take it. Links by ID always work. The IDs of orgs are 24 random lowercase letters and digits, and addresses are at most 20 characters, so neither can be mistaken for the other.
 
 `apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the inputs. Existing addresses keep working.
 
@@ -190,34 +188,33 @@ A device token can only upload usage and read its own sync status. It is stored 
 
 ### Who can do what
 
-| Action | Owner | Admin | Subgroup admin | Member |
-|---|---|---|---|---|
-| Manage top-level settings and admins, delete the top-level group | Yes | No | No | No |
-| Manage subgroups, invites and members | Yes | Yes | Own group and below | No |
-| See leaderboards | Yes | Yes | Yes | Yes |
-| See overviews and member lists | Yes | Yes | Own group and below | No |
-| See named individuals | Yes | Yes | Own group and below | If the top-level group allows it |
+| Action | Owner | Admin | Member |
+|---|---|---|---|
+| Manage settings and admins, delete the group | Yes | No | No |
+| Manage invites and members | Yes | Yes | No |
+| See the leaderboard | Yes | Yes | If the owner allows it |
+| See the overview, the member list and the CSV export | Yes | Yes | No |
+| See real names behind nicknames and hidden names | Yes | Yes | No |
 
 Finer rules:
 
-- Only org admins move groups. Deleting a group requires managing its parent, so group admins cannot delete their own. A subgroup with subgroups of its own must be emptied first.
-- Deleting a top-level group takes its subgroups, invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
+- Deleting a group takes its invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
 - Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
-- Everyone in an org sees its groups and the names on leaderboards. Only people who manage a group see its overview, its member list, emails and who is sharing. Members join and leave self-join subgroups from the top-level group's settings.
-- People may leave groups that allow self-join, and may always leave the org.
+- Only owners and admins see the overview, the member list, emails and who is sharing. The server leaves that data out for members, not just the site.
+- People may always leave the org.
 
 All checks go through one server module (`apps/server/src/access.ts`), and every org query requires an org ID. Someone outside an org gets "not found", not "forbidden".
 
-The owner of a top-level group decides whether members see each person's usage. The answer covers its subgroups, because otherwise a person hidden in one group would show up in the group above. When individuals are hidden, members can still rank subgroups, but not see a subgroup's totals when fewer than 3 people in it were active. This stops casual lookups, but someone could still estimate a person's usage by subtracting one visible total from another.
+The owner decides whether members see each person's usage. When they do not, members get no usage at all, not even the list of models and apps used, because with few people that could single someone out.
 
 Anyone can set a nickname that members see on leaderboards instead of their name. Managers see both. In a very small group it may be obvious who it is.
 
-A group's managers can hide names on its leaderboard: members then see "Anonymous" for everyone but themselves, and managers still see names. The setting covers the group's subgroups too, and a subgroup cannot turn it off. The owner sets it for the top-level group. It does not hide anyone from a group above that shows names, where the same numbers can be matched to a person.
+The owner can hide names on the leaderboard: members then see "Anonymous" for everyone but themselves, while owners and admins still see names.
 
 ## 9. Site pages
 
 - Sign-in, invite acceptance, device approval
-- Group, the same page at every level: leaderboard, overview, people and invites, settings. Members only get the leaderboard, plus settings on the top-level group.
+- Group: leaderboard, overview, people and invites, settings. Members only get the leaderboard and their own settings.
 - My usage: totals, models with an image to share, and linked devices
 - My groups: every group you are in or can join, and creating a new one
 - CSV export for managers: one line per person, day, model and app
@@ -256,7 +253,7 @@ Steps are in `deploy/README.md`.
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
 3. **Upload, "my usage" and automatic sync through the Claude Code hook** (done)
-4. **Groups, subgroups, invites and permissions** (done)
+4. **Groups, invites and permissions** (done; subgroups were built, then removed for now)
 5. **Leaderboard and overview on every group page** (done)
 6. **Filters, CSV export, data export and deletion, hourly schedule** (done)
 7. **Deployment** (built and rehearsed locally; needs a server, domain, Google client and bucket)

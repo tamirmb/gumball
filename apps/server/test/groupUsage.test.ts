@@ -10,10 +10,6 @@ const million = 1_000_000;
 const cookies: Record<string, string> = {};
 const tokens: Record<string, string> = {};
 let orgId: string;
-let root: string;
-let engineering: string;
-let vision: string;
-let sales: string;
 
 async function call<T = void>(person: string, method: string, path: string, body?: unknown): Promise<T> {
   const response = await send(method, `/api/v1${path}`, body, { Cookie: cookies[person]! });
@@ -24,8 +20,8 @@ async function call<T = void>(person: string, method: string, path: string, body
 const idOf = (person: string) =>
   database.select().from(user).where(eq(user.email, `${person}@example.com`)).get()!.id;
 
-const view = (person: string, groupId: string, period: Period = "month") =>
-  call<GroupUsage>(person, "GET", `/orgs/${orgId}/groups/${groupId}/usage?period=${period}`);
+const view = (person: string, period: Period = "month") =>
+  call<GroupUsage>(person, "GET", `/orgs/${orgId}/usage?period=${period}`);
 
 async function use(person: string, changes: Partial<UsageBucket> = {}, token = tokens[person]!) {
   const bucket = {
@@ -41,37 +37,26 @@ async function use(person: string, changes: Partial<UsageBucket> = {}, token = t
   expect(await response.json()).toMatchObject({ rejected: [] });
 }
 
-const place = (person: string, groupId: string, role = "member") =>
-  call("sam", "PUT", `/orgs/${orgId}/groups/${groupId}/members/${idOf(person)}`, { role });
-
-/** sam owns Acme. eli manages Engineering, vic is in Vision below it, sue is in Sales. */
+/** sam owns Acme and eli is an admin. vic and sue are members. */
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   const people = ["sam", "eli", "vic", "sue"];
   for (const person of people) cookies[person] = await signIn(person);
   orgId = (await call<{ id: string }>("sam", "POST", "/orgs", { name: "Acme" })).id;
-  root = (await call<OrgDetails>("sam", "GET", `/orgs/${orgId}`)).groups[0]!.id;
-  const addGroup = async (name: string, parentId: string) =>
-    (await call<{ id: string }>("sam", "POST", `/orgs/${orgId}/groups`, { name, parentId })).id;
-  engineering = await addGroup("Engineering", root);
-  vision = await addGroup("Vision", engineering);
-  sales = await addGroup("Sales", root);
-  const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${orgId}/invites`, { groupId: root });
+  const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${orgId}/invites`, {});
   for (const person of people.slice(1)) await call(person, "POST", "/invites/accept", { token });
-  await place("eli", engineering, "admin");
-  await place("vic", vision);
-  await place("sue", sales);
+  await call("sam", "PATCH", `/orgs/${orgId}/members/${idOf("eli")}`, { role: "admin" });
   for (const person of people) {
     tokens[person] = (await linkDevice(cookies[person]!, [{ orgId, includeHistory: true }])).deviceToken;
   }
 });
 
 describe("adding up", () => {
-  test("people, subgroups, models, apps and the trend all describe the same usage", async () => {
+  test("people, models, apps and the trend all describe the same usage", async () => {
     await use("vic", { outputTokens: million, cacheReadTokens: 5 * million });
     await use("vic", { hour: "2026-12-28T10:00:00Z", sessionId: "other", entrypoint: "claude-vscode" });
     await use("sue", { model: "claude-sonnet-5-6" });
-    const seen = await view("sam", root);
+    const seen = await view("sam");
     const overview = seen.overview!;
     expect(overview).toMatchObject({ memberCount: 4, sharingPeople: 4, activePeople: 2, sessions: 3 });
     expect(overview.usage).toMatchObject({ tokens: 9 * million, responses: 3, unpricedTokens: 0 });
@@ -79,56 +64,26 @@ describe("adding up", () => {
     const vic = seen.people.find(({ name }) => name === "vic")!;
     expect(vic).toMatchObject({ activeDays: 2, sessions: 2, isMe: false });
     expect(vic.usage.cost).toBeCloseTo(29);
-    expect((await view("sue", root)).people.find(({ name }) => name === "sue")!.isMe).toBe(true);
-    for (const parts of [seen.people, seen.subgroups, overview.models, overview.apps, overview.trend.points]) {
+    expect((await view("sue")).people.find(({ name }) => name === "sue")!.isMe).toBe(true);
+    for (const parts of [seen.people, overview.models, overview.apps, overview.trend.points]) {
       const usages = parts.map(({ usage }) => usage!);
       expect(usages.reduce((sum, usage) => sum + usage.tokens, 0)).toBe(9 * million);
       expect(usages.reduce((sum, usage) => sum + usage.cost, 0)).toBeCloseTo(31);
     }
   });
 
-  test("a group includes its subgroups and nobody else", async () => {
-    for (const person of ["eli", "vic", "sue"]) await use(person);
-    const names = async (groupId: string) => (await view("sam", groupId)).people.map(({ name }) => name).sort();
-    expect(await names(root)).toEqual(["eli", "sue", "vic"]);
-    expect(await names(engineering)).toEqual(["eli", "vic"]);
-    expect(await names(vision)).toEqual(["vic"]);
-    expect((await view("sam", engineering)).subgroups).toMatchObject([
-      { name: "Vision", activePeople: 1, usage: { tokens: million } },
-      { id: null, name: null, memberCount: 1, usage: { tokens: million } },
-    ]);
-  });
-
-  test("someone in two subgroups counts toward both, but once in the total", async () => {
-    await place("vic", engineering);
-    await place("vic", sales);
-    await use("vic");
-    const seen = await view("sam", root);
-    expect(seen.overview!.usage.tokens).toBe(million);
-    const tokensOf = (name: string) => seen.subgroups.find((group) => group.name === name)!.usage!.tokens;
-    expect([tokensOf("Engineering"), tokensOf("Sales")]).toEqual([million, million]);
-  });
-
-  test("moving someone moves their past usage", async () => {
-    await use("vic");
-    await call("sam", "DELETE", `/orgs/${orgId}/groups/${vision}/members/${idOf("vic")}`);
-    await place("vic", sales);
-    expect((await view("sam", engineering)).overview!.usage.tokens).toBe(0);
-    expect((await view("sam", sales)).overview!.usage.tokens).toBe(million);
-  });
-
   test("usage without a price is reported separately and still counts as tokens", async () => {
     await use("vic", { model: "claude-next-9" });
-    expect((await view("sam", root)).overview!.usage).toMatchObject({ cost: 0, tokens: million, unpricedTokens: million });
+    expect((await view("sam")).overview!.usage).toMatchObject({ cost: 0, tokens: million, unpricedTokens: million });
   });
 
   test("periods use the group's timezone", async () => {
     // 03:00 UTC on 1 December is still 30 November in New York.
     await use("vic", { hour: "2026-12-01T03:00:00Z" });
-    expect((await view("sam", root)).overview!.usage.tokens).toBe(million);
+    expect((await view("sam")).overview!.usage.tokens).toBe(million);
     await call("sam", "PATCH", `/orgs/${orgId}`, { timezone: "America/New_York" });
-    expect((await view("sam", root)).overview!.usage.tokens).toBe(0);
-    expect((await view("sam", root, "all")).overview!.trend.points[0]).toMatchObject({ step: "2026-11-30", activePeople: 1 });
+    expect((await view("sam")).overview!.usage.tokens).toBe(0);
+    expect((await view("sam", "all")).overview!.trend.points[0]).toMatchObject({ step: "2026-11-30", activePeople: 1 });
     const response = await send("PATCH", `/api/v1/orgs/${orgId}`, { timezone: "Mars/Base" }, { Cookie: cookies.sam! });
     expect(response.status).toBe(400);
   });
@@ -136,7 +91,7 @@ describe("adding up", () => {
 
 describe("ranges and filters", () => {
   const ask = (person: string, query: string) =>
-    send("GET", `/api/v1/orgs/${orgId}/groups/${root}/${query}`, undefined, { Cookie: cookies[person]! });
+    send("GET", `/api/v1/orgs/${orgId}/${query}`, undefined, { Cookie: cookies[person]! });
 
   test("a custom range includes its first and last day and nothing else", async () => {
     for (const day of ["09", "10", "11", "12"]) await use("vic", { hour: `2026-12-${day}T23:00:00Z` });
@@ -176,8 +131,7 @@ describe("ranges and filters", () => {
     expect(few.filters).toEqual({ models: [], apps: [] });
     await use("sam");
     const narrowed = (await (await ask("sue", "usage?period=month&model=claude-sonnet-5-6")).json()) as GroupUsage;
-    expect(narrowed).toMatchObject({ overview: null, people: [] });
-    expect(narrowed.subgroups.find(({ activePeople }) => activePeople > 0)).toMatchObject({ usage: null, sessions: null });
+    expect(narrowed).toMatchObject({ overview: null, people: [], filters: { models: [], apps: [] } });
   });
 
   test("managers export the same usage as they see, in the group's days", async () => {
@@ -197,20 +151,20 @@ describe("ranges and filters", () => {
     ]);
     expect(csv.startsWith("\uFEFFDay,Name,Email")).toBe(true);
     expect((await ask("sue", "usage.csv?period=month")).status).toBe(403);
-    expect((await ask("eli", "usage.csv?period=month")).status).toBe(403);
+    expect((await ask("eli", "usage.csv?period=month")).status).toBe(200);
   });
 
   test("points managers to impossible hours without changing the totals", async () => {
     await use("vic", { inputTokens: 5 * million });
     await use("sue", { responseCount: 30_000, hour: "2026-12-30T09:00:00Z" });
     await use("eli");
-    const seen = await view("sam", root);
+    const seen = await view("sam");
     expect(seen.unusualHours).toMatchObject([
       { name: "vic", hour: "2026-12-30T10:00:00.000Z", reason: "too_much_per_response", tokens: 5 * million },
       { name: "sue", reason: "too_much_per_hour", responses: 30_000 },
     ]);
     expect(seen.overview!.usage.tokens).toBe(7 * million);
-    expect((await view("sue", root)).unusualHours).toEqual([]);
+    expect((await view("sue")).unusualHours).toEqual([]);
   });
 });
 
@@ -219,30 +173,29 @@ describe("sharing", () => {
     database.update(deviceShares).set({ sharedSince: new Date("2026-12-30T10:20:00Z") })
       .where(eq(deviceShares.userId, idOf("vic"))).run();
     for (const hour of [9, 10]) await use("vic", { hour: `2026-12-30T${String(hour).padStart(2, "0")}:00:00Z` });
-    expect(await view("sam", root, "all")).toMatchObject({ overview: { usage: { tokens: 0 }, activePeople: 0 }, people: [] });
+    expect(await view("sam", "all")).toMatchObject({ overview: { usage: { tokens: 0 }, activePeople: 0 }, people: [] });
     await use("vic", { hour: "2026-12-30T11:00:00Z" });
-    expect((await view("sam", root, "all")).overview!.usage.tokens).toBe(million);
+    expect((await view("sam", "all")).overview!.usage.tokens).toBe(million);
   });
 
   test("devices that are not shared, or no longer shared, do not count", async () => {
     const second = await linkDevice(cookies.vic!);
     await use("vic", { sessionId: "private" }, second.deviceToken);
-    expect((await view("sam", root)).overview!.usage.tokens).toBe(0);
+    expect((await view("sam")).overview!.usage.tokens).toBe(0);
     await use("vic");
-    expect((await view("sam", root)).overview!.usage.tokens).toBe(million);
+    expect((await view("sam")).overview!.usage.tokens).toBe(million);
     for (const { deviceId, userId } of database.select().from(deviceShares).all()) {
       if (userId === idOf("vic")) await call("vic", "DELETE", `/devices/${deviceId}/shares/${orgId}`);
     }
-    expect(await view("sam", root)).toMatchObject({ overview: { usage: { tokens: 0 }, sharingPeople: 3 } });
+    expect(await view("sam")).toMatchObject({ overview: { usage: { tokens: 0 }, sharingPeople: 3 } });
   });
 
   test("sharing with one top-level group shows nothing to another", async () => {
     await use("vic");
     const other = (await call<{ id: string }>("sam", "POST", "/orgs", { name: "Friends" })).id;
-    const details = await call<OrgDetails>("sam", "GET", `/orgs/${other}`);
-    const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${other}/invites`, { groupId: details.groups[0]!.id });
+    const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${other}/invites`, {});
     await call("vic", "POST", "/invites/accept", { token });
-    const seen = await call<GroupUsage>("sam", "GET", `/orgs/${other}/groups/${details.groups[0]!.id}/usage?period=all`);
+    const seen = await call<GroupUsage>("sam", "GET", `/orgs/${other}/usage?period=all`);
     expect(seen).toMatchObject({ overview: { memberCount: 2, sharingPeople: 0, usage: { tokens: 0 } }, people: [] });
   });
 });
@@ -252,71 +205,45 @@ describe("privacy", () => {
 
   test("members only get the leaderboard, never the overview", async () => {
     await use("vic");
-    expect(await view("sue", root)).toMatchObject({ overview: null, unusualHours: [], people: [{ name: "vic" }] });
-    expect(await view("vic", vision)).toMatchObject({ overview: null });
-    expect((await view("eli", vision)).overview).toMatchObject({ usage: { tokens: million } });
+    expect(await view("sue")).toMatchObject({ overview: null, unusualHours: [], people: [{ name: "vic" }] });
+    expect((await view("eli")).overview).toMatchObject({ usage: { tokens: million } });
   });
 
-  test("hiding individuals leaves members with subgroup totals of at least three active people", async () => {
+  test("hiding individuals leaves members with nothing, and managers with everything", async () => {
     await hide();
     await use("vic");
     await use("sue");
-    await use("eli", { hour: "2026-12-29T10:00:00Z" });
-    const seen = await view("sue", root);
-    expect(seen).toMatchObject({ areIndividualsHidden: true, people: [], overview: null });
-    expect(seen.subgroups.every(({ usage, sessions, activePeople }) => activePeople === 0 || (usage === null && sessions === null))).toBe(true);
-    expect(seen.filters.models).toEqual(["claude-opus-5-6"]);
+    await use("eli");
+    const seen = await view("sue");
+    expect(seen).toMatchObject({ areIndividualsHidden: true, people: [], overview: null, filters: { models: [], apps: [] } });
     expect(JSON.stringify(seen)).not.toContain("vic");
-    await place("eli", sales);
-    await place("vic", sales);
-    const sales3 = (await view("sue", root)).subgroups.find(({ name }) => name === "Sales")!;
-    expect(sales3).toMatchObject({ activePeople: 3, usage: { tokens: 3 * million } });
-  });
-
-  test("managers still see individuals, but only in groups they manage", async () => {
-    await hide();
-    await use("vic");
-    expect((await view("sam", root)).people).toHaveLength(1);
-    expect((await view("eli", vision)).people).toHaveLength(1);
-    expect(await view("eli", root)).toMatchObject({ people: [], overview: null });
+    expect((await view("eli")).people).toHaveLength(3);
   });
 
   test("a nickname hides the real name from members, but not from managers", async () => {
     await call("vic", "PUT", `/orgs/${orgId}/nickname`, { nickname: "Night Owl" });
     await use("vic");
-    const [seenByMember] = (await view("sue", root)).people;
+    const [seenByMember] = (await view("sue")).people;
     expect(seenByMember).toMatchObject({ name: "Night Owl", nickname: null });
-    expect(JSON.stringify(await view("sue", root))).not.toContain(idOf("vic"));
-    expect((await view("sam", root)).people[0]).toMatchObject({ name: "vic", nickname: "Night Owl" });
-    expect((await view("vic", root)).people[0]).toMatchObject({ name: "vic", nickname: "Night Owl", isMe: true });
+    expect(JSON.stringify(await view("sue"))).not.toContain(idOf("vic"));
+    expect((await view("sam")).people[0]).toMatchObject({ name: "vic", nickname: "Night Owl" });
+    expect((await view("vic")).people[0]).toMatchObject({ name: "vic", nickname: "Night Owl", isMe: true });
   });
 
-  test("hiding names shows members Anonymous, here and below, but not managers or the person themselves", async () => {
+  test("hiding names shows members Anonymous, but not managers or the person themselves", async () => {
     await call("vic", "PUT", `/orgs/${orgId}/nickname`, { nickname: "Night Owl" });
-    await place("sue", vision);
     await use("vic");
     await use("sue");
-    await call("eli", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { anonymizesPeople: true });
-    const names = async (person: string, groupId: string) => {
-      const seen = await view(person, groupId);
+    await call("sam", "PATCH", `/orgs/${orgId}`, { anonymizesPeople: true });
+    const names = async (person: string) => {
+      const seen = await view(person);
       return [seen.arePeopleAnonymous, seen.people.map(({ name, nickname }) => [name, nickname]).sort()];
     };
-    expect(await names("sue", vision)).toEqual([true, [["Anonymous", null], ["sue", null]]]);
-    expect(await names("vic", engineering)).toEqual([true, [["Anonymous", null], ["vic", "Night Owl"]]]);
-    expect(JSON.stringify(await view("sue", vision))).not.toContain("Night Owl");
-    expect(await names("eli", vision)).toEqual([false, [["sue", null], ["vic", "Night Owl"]]]);
-    expect(await names("sue", root)).toEqual([false, [["Night Owl", null], ["sue", null]]]);
-    expect((await call<OrgDetails>("sue", "GET", `/orgs/${orgId}`)).groups.find(({ id }) => id === engineering))
-      .toMatchObject({ anonymizesPeople: true });
-  });
-
-  test("hiding names on the top-level group covers every group", async () => {
-    await place("sue", vision);
-    await use("vic");
-    await call("sam", "PATCH", `/orgs/${orgId}`, { anonymizesPeople: true });
-    expect((await view("sue", root)).people.map(({ name }) => name)).toEqual(["Anonymous"]);
-    expect((await view("sue", vision)).people.map(({ name }) => name)).toEqual(["Anonymous"]);
-    expect((await view("sam", vision)).people.map(({ name }) => name)).toEqual(["vic"]);
+    expect(await names("sue")).toEqual([true, [["Anonymous", null], ["sue", null]]]);
+    expect(await names("vic")).toEqual([true, [["Anonymous", null], ["vic", "Night Owl"]]]);
+    expect(JSON.stringify(await view("sue"))).not.toContain("Night Owl");
+    expect(await names("eli")).toEqual([false, [["sue", null], ["vic", "Night Owl"]]]);
+    expect(await call<OrgDetails>("sue", "GET", `/orgs/${orgId}`)).toMatchObject({ anonymizesPeople: true });
   });
 
   test("a nickname cannot be someone else's name", async () => {

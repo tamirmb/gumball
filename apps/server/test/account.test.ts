@@ -1,5 +1,5 @@
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
-import type { DeviceSummary, OrgDetails } from "@tokencount/shared";
+import type { DeviceSummary } from "@tokencount/shared";
 import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { cleanUp } from "../src/cleanUp.js";
@@ -25,15 +25,12 @@ async function call<T>(cookie: string, method: string, path: string, body?: unkn
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-/** Sam owns Acme, which has nested subgroups, and Alex is a member. */
+/** Sam owns Acme, and Alex is a member. */
 async function setUp() {
   const sam = await signIn("sam");
   const alex = await signIn("alex");
   const { id: orgId } = await call<{ id: string }>(sam, "POST", "/orgs", { name: "Acme" });
-  const root = (await call<OrgDetails>(sam, "GET", `/orgs/${orgId}`)).groups[0]!.id;
-  const { id: parentId } = await call<{ id: string }>(sam, "POST", `/orgs/${orgId}/groups`, { name: "Engineering", parentId: root });
-  const { id: groupId } = await call<{ id: string }>(sam, "POST", `/orgs/${orgId}/groups`, { name: "Vision", parentId });
-  const { token } = await call<{ token: string }>(sam, "POST", `/orgs/${orgId}/invites`, { groupId });
+  const { token } = await call<{ token: string }>(sam, "POST", `/orgs/${orgId}/invites`, {});
   await call(alex, "POST", "/invites/accept", { token });
   return { sam, alex, orgId };
 }
@@ -47,7 +44,7 @@ test("an export holds everything about the person and nothing about others", asy
   const text = await response.text();
   expect(JSON.parse(text)).toMatchObject({
     account: { name: "alex", email: "alex@example.com" },
-    groups: [{ name: "Acme", role: "member", subgroups: [{ name: "Vision", role: "member" }] }],
+    groups: [{ name: "Acme", role: "member" }],
     devices: [{ name: "work laptop", sharedWith: [{ orgId }] }],
     usage: [{ sessionId: "alexs-session", outputTokens: 2, hour: "2026-12-01T10:00:00.000Z" }],
   });
@@ -68,7 +65,7 @@ test("deleting an account erases it, but never leaves a group without an owner",
 
   expect((await remove(alex, "alex@example.com")).status).toBe(204);
   expect(await call<unknown[]>(sam, "GET", `/orgs/${orgId}/members`)).toHaveLength(1);
-  // Sam is now the only one left, so the group goes too, with its nested subgroups.
+  // Sam is now the only one left, so the group goes too.
   expect((await remove(sam, "SAM@example.com")).status).toBe(204);
   for (const table of [user, session, devices, usageBuckets, orgs, invites]) {
     expect(database.select().from(table).all()).toEqual([]);
@@ -115,15 +112,17 @@ test("the daily clean-up removes only what has expired", async () => {
 
 test("a copy is saved before an existing database is migrated", () => {
   const path = database.$client.name;
-  const snapshots = () => [0, 1, 2, 3, 4, 5].filter((count) => existsSync(`${path}-before-migration-${count}`));
+  const snapshots = () => [0, 1, 2, 3, 4, 5, 6].filter((count) => existsSync(`${path}-before-migration-${count}`));
   expect(snapshots()).toEqual([]);
   // Undo the last migration, so this looks like a database from the version before it.
   database.$client.exec(`
     DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
-    ALTER TABLE groups DROP COLUMN anonymizes_people;
+    ALTER TABLE orgs DROP COLUMN anonymizes_people;
+    CREATE TABLE groups (id text PRIMARY KEY, org_id text NOT NULL, parent_id text, anonymizes_people integer NOT NULL);
+    CREATE TABLE group_members (org_id text NOT NULL, group_id text NOT NULL, user_id text NOT NULL);
   `);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([5]);
+  expect(snapshots()).toEqual([6]);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([5]);
+  expect(snapshots()).toEqual([6]);
 });

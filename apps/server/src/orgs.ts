@@ -1,9 +1,7 @@
-// Changes to orgs, groups, members and invites. Every function that acts inside
+// Changes to orgs, members and invites. Every function that acts inside
 // an org takes an Access, so nothing here runs without a permission check.
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import type {
-  GroupMember,
-  GroupRole,
   InvitePreview,
   InviteSummary,
   Me,
@@ -11,18 +9,17 @@ import type {
   OrgMember,
   OrgRole,
 } from "@tokencount/shared";
-import { and, count, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import { loadGroupPeople, withDescendants, type Access, type Group } from "./access.js";
+import { and, count, eq, gt, ne, sql } from "drizzle-orm";
+import { loadOrgPeople, type Access } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
-import { deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "./db/schema.js";
-import { forbidden, notFound, RequestError } from "./errors.js";
+import { deviceShares, invites, orgMembers, orgs, user } from "./db/schema.js";
+import { notFound, RequestError } from "./errors.js";
 import { listFeatures, requireFeature } from "./features.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
-const ROOT_GROUP_NAME = "Everyone";
 const ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-/** Orgs and groups appear in links, so their IDs are shorter and easier on the eye than a UUID. */
+/** Orgs appear in links, so their IDs are shorter and easier on the eye than a UUID. */
 const createId = () => Array.from({ length: 24 }, () => ID_CHARACTERS[randomInt(ID_CHARACTERS.length)]).join("");
 
 export interface SignedInUser {
@@ -67,7 +64,6 @@ export function createOrg(
   const now = new Date();
   database.transaction((transaction) => {
     transaction.insert(orgs).values({ id, ...input, createdAt: now }).run();
-    transaction.insert(groups).values({ id: createId(), orgId: id, name: ROOT_GROUP_NAME }).run();
     transaction.insert(orgMembers).values({ orgId: id, userId: ownerId, role: "owner", joinedAt: now }).run();
   });
   return { id };
@@ -90,7 +86,6 @@ export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
     .from(orgMembers)
     .where(and(eq(orgMembers.orgId, access.orgId), eq(orgMembers.userId, access.userId)))
     .get()!;
-  const peopleIn = loadGroupPeople(database, access);
   return {
     id: org.id,
     name: org.name,
@@ -99,20 +94,10 @@ export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
     allowedDomain: org.allowedDomain,
     timezone: org.timezone,
     showsIndividuals: org.showsIndividuals,
+    anonymizesPeople: org.anonymizesPeople,
+    memberCount: loadOrgPeople(database, access).size,
+    canManage: access.isOrgAdmin,
     myNickname: me.nickname,
-    groups: access.groups
-      .map((group) => ({
-        id: group.id,
-        parentId: group.parentId,
-        // The root group stands for the whole org, so it carries the org's name.
-        name: group.parentId === null ? org.name : group.name,
-        allowSelfJoin: group.allowSelfJoin,
-        anonymizesPeople: group.anonymizesPeople,
-        memberCount: peopleIn(group).size,
-        myRole: access.groupRoles.get(group.id) ?? null,
-        canManage: access.canManage(group.id),
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name)),
   };
 }
 
@@ -120,7 +105,7 @@ export function updateOrg(
   database: AppDatabase,
   access: Access,
   me: SignedInUser,
-  { allowDomainJoin, anonymizesPeople, ...changes }: {
+  { allowDomainJoin, ...changes }: {
     name?: string;
     /** Null removes the address. Links that used the old one stop working. */
     address?: string | null;
@@ -139,16 +124,12 @@ export function updateOrg(
   }
   const allowedDomain =
     allowDomainJoin === undefined ? undefined : allowDomainJoin ? me.hostedDomain : null;
-  // Stored on the root group, like the setting of any other group.
-  if (anonymizesPeople !== undefined) {
-    database.update(groups).set({ anonymizesPeople }).where(and(eq(groups.orgId, access.orgId), isNull(groups.parentId))).run();
-  }
   if ([...Object.values(changes), allowedDomain].every((value) => value === undefined)) return;
   database.update(orgs).set({ ...changes, allowedDomain }).where(eq(orgs.id, access.orgId)).run();
 }
 
 /**
- * Subgroups, memberships, invites and sharing go with it. Everyone's usage stays,
+ * Memberships, invites and sharing go with it. Everyone's usage stays,
  * because it belongs to the people and not to the group.
  */
 export function deleteOrg(database: AppDatabase, access: Access, confirmedName: string): void {
@@ -160,9 +141,9 @@ export function deleteOrg(database: AppDatabase, access: Access, confirmedName: 
 
 // ---- Org members
 
-/** Only for people who manage at least one group, who need it to add people to their groups. */
+/** Only for owners and admins. */
 export function listOrgMembers(database: AppDatabase, access: Access): OrgMember[] {
-  if (!access.managesAnyGroup) throw forbidden();
+  access.requireOrgAdmin();
   const members = database
     .select({
       userId: user.id,
@@ -245,131 +226,6 @@ export function removeOrgMember(database: AppDatabase, access: Access, userId: s
     .run();
 }
 
-// ---- Groups
-
-function requireFreeName(access: Access, parentId: string, name: string, ignoredId?: string): void {
-  const isTaken = access.groups.some(
-    (group) =>
-      group.id !== ignoredId &&
-      group.parentId === parentId &&
-      group.name.toLowerCase() === name.toLowerCase(),
-  );
-  if (isTaken) throw new RequestError(409, "name_taken");
-}
-
-function requireNotRoot(group: Group): asserts group is Group & { parentId: string } {
-  if (group.parentId === null) throw new RequestError(400, "root_group");
-}
-
-export function createGroup(
-  database: AppDatabase,
-  access: Access,
-  input: { name: string; parentId: string },
-): { id: string } {
-  access.managedGroup(input.parentId);
-  requireFreeName(access, input.parentId, input.name);
-  const id = createId();
-  database.insert(groups).values({ id, orgId: access.orgId, ...input }).run();
-  return { id };
-}
-
-export function updateGroup(
-  database: AppDatabase,
-  access: Access,
-  groupId: string,
-  changes: { name?: string; allowSelfJoin?: boolean; anonymizesPeople?: boolean; parentId?: string },
-): void {
-  const group = access.managedGroup(groupId);
-  requireNotRoot(group);
-  const parentId = changes.parentId ?? group.parentId;
-  if (parentId !== group.parentId) {
-    // Moving changes who manages the group, so group admins cannot do it.
-    access.requireOrgAdmin();
-    access.group(parentId);
-    if (withDescendants(access.groups, [groupId]).has(parentId)) {
-      throw new RequestError(400, "group_inside_itself");
-    }
-  }
-  const name = changes.name ?? group.name;
-  requireFreeName(access, parentId, name, groupId);
-  database
-    .update(groups)
-    .set({
-      name,
-      parentId,
-      allowSelfJoin: changes.allowSelfJoin ?? group.allowSelfJoin,
-      anonymizesPeople: changes.anonymizesPeople ?? group.anonymizesPeople,
-    })
-    .where(eq(groups.id, groupId))
-    .run();
-}
-
-export function deleteGroup(database: AppDatabase, access: Access, groupId: string): void {
-  const group = access.group(groupId);
-  requireNotRoot(group);
-  // Managing the parent is required, so group admins cannot delete their own group.
-  access.managedGroup(group.parentId);
-  if (access.groups.some(({ parentId }) => parentId === groupId)) {
-    throw new RequestError(409, "has_subgroups");
-  }
-  database.delete(groups).where(eq(groups.id, groupId)).run();
-}
-
-export function listGroupMembers(database: AppDatabase, access: Access, groupId: string): GroupMember[] {
-  requireNotRoot(access.managedGroup(groupId));
-  return database
-    .select({ userId: user.id, name: user.name, role: groupMembers.role })
-    .from(groupMembers)
-    .innerJoin(user, eq(user.id, groupMembers.userId))
-    .where(eq(groupMembers.groupId, groupId))
-    .orderBy(user.name)
-    .all();
-}
-
-export function setGroupMember(
-  database: AppDatabase,
-  access: Access,
-  groupId: string,
-  userId: string,
-  role: GroupRole,
-): void {
-  requireNotRoot(access.managedGroup(groupId));
-  orgRoleOf(database, access.orgId, userId);
-  database
-    .insert(groupMembers)
-    .values({ orgId: access.orgId, groupId, userId, role })
-    .onConflictDoUpdate({ target: [groupMembers.groupId, groupMembers.userId], set: { role } })
-    .run();
-}
-
-export function joinGroup(database: AppDatabase, access: Access, groupId: string): void {
-  const group = access.group(groupId);
-  requireNotRoot(group);
-  if (!group.allowSelfJoin) throw forbidden();
-  database
-    .insert(groupMembers)
-    .values({ orgId: access.orgId, groupId, userId: access.userId, role: "member" })
-    .onConflictDoNothing()
-    .run();
-}
-
-/** Group managers remove anyone. People may leave only groups they could rejoin. */
-export function removeGroupMember(
-  database: AppDatabase,
-  access: Access,
-  groupId: string,
-  userId: string,
-): void {
-  const group = access.group(groupId);
-  const isLeaving = userId === access.userId && group.allowSelfJoin;
-  if (!isLeaving) access.managedGroup(groupId);
-  const result = database
-    .delete(groupMembers)
-    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)))
-    .run();
-  if (result.changes === 0) throw notFound();
-}
-
 // ---- Invites
 
 const hashInvite = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -380,16 +236,15 @@ const isUsable = () => and(gt(invites.expiresAt, new Date()), gt(invites.remaini
 export function createInvite(
   database: AppDatabase,
   access: Access,
-  input: { groupId: string; expiresInDays: number; maxUses: number },
+  input: { expiresInDays: number; maxUses: number },
 ): { token: string } {
-  access.managedGroup(input.groupId);
+  access.requireOrgAdmin();
   const token = randomBytes(24).toString("base64url");
   database
     .insert(invites)
     .values({
       id: randomUUID(),
       orgId: access.orgId,
-      groupId: input.groupId,
       tokenHash: hashInvite(token),
       expiresAt: new Date(Date.now() + input.expiresInDays * DAY_IN_MILLISECONDS),
       remainingUses: input.maxUses,
@@ -399,37 +254,35 @@ export function createInvite(
 }
 
 export function listInvites(database: AppDatabase, access: Access): InviteSummary[] {
+  access.requireOrgAdmin();
   return database
     .select()
     .from(invites)
     .where(and(eq(invites.orgId, access.orgId), isUsable()))
     .orderBy(invites.expiresAt)
     .all()
-    .filter(({ groupId }) => access.canManage(groupId))
-    .map(({ id, groupId, expiresAt, remainingUses }) => ({
+    .map(({ id, expiresAt, remainingUses }) => ({
       id,
-      groupId,
       expiresAt: expiresAt.toISOString(),
       remainingUses,
     }));
 }
 
 export function deleteInvite(database: AppDatabase, access: Access, inviteId: string): void {
+  access.requireOrgAdmin();
   const invite = database
     .select()
     .from(invites)
     .where(and(eq(invites.id, inviteId), eq(invites.orgId, access.orgId)))
     .get();
   if (!invite) throw notFound();
-  access.managedGroup(invite.groupId);
   database.delete(invites).where(eq(invites.id, inviteId)).run();
 }
 
 function findInvite(database: AppDatabase, token: string) {
   const found = database
-    .select({ invite: invites, group: groups, orgName: orgs.name })
+    .select({ invite: invites, orgName: orgs.name })
     .from(invites)
-    .innerJoin(groups, eq(groups.id, invites.groupId))
     .innerJoin(orgs, eq(orgs.id, invites.orgId))
     .where(and(eq(invites.tokenHash, hashInvite(token)), isUsable()))
     .get();
@@ -438,25 +291,17 @@ function findInvite(database: AppDatabase, token: string) {
 }
 
 export function previewInvite(database: AppDatabase, token: string): InvitePreview {
-  const { group, orgName } = findInvite(database, token);
-  return { orgName, groupName: group.parentId === null ? null : group.name };
+  return { orgName: findInvite(database, token).orgName };
 }
 
 export function acceptInvite(database: AppDatabase, token: string, userId: string): { orgId: string } {
-  const { invite, group } = findInvite(database, token);
+  const { invite } = findInvite(database, token);
   database.transaction((transaction) => {
-    let added = transaction
+    const added = transaction
       .insert(orgMembers)
       .values({ orgId: invite.orgId, userId, role: "member", joinedAt: new Date() })
       .onConflictDoNothing()
       .run().changes;
-    if (group.parentId !== null) {
-      added += transaction
-        .insert(groupMembers)
-        .values({ orgId: invite.orgId, groupId: group.id, userId, role: "member" })
-        .onConflictDoNothing()
-        .run().changes;
-    }
     // Opening the link again must not use up a place.
     if (added === 0) return;
     transaction

@@ -54,7 +54,6 @@ const router = createRouter({
     createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/groups", component: GroupsPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId/$groupId", component: GroupPage, validateSearch: readView }),
   ]),
 });
 

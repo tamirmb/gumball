@@ -19,10 +19,8 @@ const address = z
   .min(GROUP_ADDRESS.minLength)
   .max(GROUP_ADDRESS.maxLength)
   .regex(new RegExp(`^${GROUP_ADDRESS.pattern}$`));
-const id = z.string().min(1).max(100);
 const timezone = z.string().max(100).refine(isTimezone);
 const orgRole = z.enum(["owner", "admin", "member"]);
-const groupRole = z.enum(["admin", "member"]);
 const label = z.string().min(1).max(200).optional();
 // The limits keep a mistyped year from producing centuries of empty days.
 const day = z.iso.date().refine((value) => value >= "2025-01-01" && value < "2100-01-01");
@@ -125,69 +123,16 @@ export function createOrgRoutes(
     return context.body(null, 204);
   });
 
-  routes.post("/orgs/:orgId/groups", async (context) => {
-    const input = await readBody(context, z.strictObject({ name, parentId: id }));
-    const access = accessFor(context, context.req.param("orgId"));
-    return context.json(orgs.createGroup(database, access, input), 201);
-  });
+  routes.get("/orgs/:orgId/usage", (context) =>
+    context.json(describeGroupUsage(database, accessFor(context, context.req.param("orgId")), readUsageQuery(context.req.query()))),
+  );
 
-  routes.patch("/orgs/:orgId/groups/:groupId", async (context) => {
-    const changes = await readBody(
-      context,
-      z.strictObject({
-        name: name.optional(),
-        allowSelfJoin: z.boolean().optional(),
-        anonymizesPeople: z.boolean().optional(),
-        parentId: id.optional(),
-      }),
-    );
-    const access = accessFor(context, context.req.param("orgId"));
-    orgs.updateGroup(database, access, context.req.param("groupId"), changes);
-    return context.body(null, 204);
-  });
-
-  routes.delete("/orgs/:orgId/groups/:groupId", (context) => {
-    const access = accessFor(context, context.req.param("orgId"));
-    orgs.deleteGroup(database, access, context.req.param("groupId"));
-    return context.body(null, 204);
-  });
-
-  routes.post("/orgs/:orgId/groups/:groupId/join", (context) => {
-    const access = accessFor(context, context.req.param("orgId"));
-    orgs.joinGroup(database, access, context.req.param("groupId"));
-    return context.body(null, 204);
-  });
-
-  routes.get("/orgs/:orgId/groups/:groupId/usage", (context) => {
-    const { orgId, groupId } = context.req.param();
-    return context.json(describeGroupUsage(database, accessFor(context, orgId), groupId, readUsageQuery(context.req.query())));
-  });
-
-  routes.get("/orgs/:orgId/groups/:groupId/usage.csv", (context) => {
-    const { orgId, groupId } = context.req.param();
-    const csv = exportGroupUsage(database, accessFor(context, orgId), groupId, readUsageQuery(context.req.query()));
+  routes.get("/orgs/:orgId/usage.csv", (context) => {
+    const csv = exportGroupUsage(database, accessFor(context, context.req.param("orgId")), readUsageQuery(context.req.query()));
     return context.body(csv, 200, {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="usage.csv"',
     });
-  });
-
-  routes.get("/orgs/:orgId/groups/:groupId/members", (context) => {
-    const access = accessFor(context, context.req.param("orgId"));
-    return context.json(orgs.listGroupMembers(database, access, context.req.param("groupId")));
-  });
-
-  routes.put("/orgs/:orgId/groups/:groupId/members/:userId", async (context) => {
-    const { role } = await readBody(context, z.strictObject({ role: groupRole }));
-    const { orgId, groupId, userId } = context.req.param();
-    orgs.setGroupMember(database, accessFor(context, orgId), groupId, userId, role);
-    return context.body(null, 204);
-  });
-
-  routes.delete("/orgs/:orgId/groups/:groupId/members/:userId", (context) => {
-    const { orgId, groupId, userId } = context.req.param();
-    orgs.removeGroupMember(database, accessFor(context, orgId), groupId, userId);
-    return context.body(null, 204);
   });
 
   routes.get("/orgs/:orgId/invites", (context) =>
@@ -198,7 +143,6 @@ export function createOrgRoutes(
     const input = await readBody(
       context,
       z.strictObject({
-        groupId: id,
         expiresInDays: z.int().min(1).max(30).default(7),
         maxUses: z.int().min(1).max(500).default(25),
       }),

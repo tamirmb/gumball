@@ -1,7 +1,7 @@
-import type { GroupSummary, InvitePreview, Me, OrgDetails, OrgMember } from "@tokencount/shared";
+import type { InvitePreview, Me, OrgDetails, OrgMember } from "@tokencount/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { devices, deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "../src/db/schema.js";
+import { devices, deviceShares, invites, orgMembers, orgs, user } from "../src/db/schema.js";
 import { features } from "../src/features.js";
 import { database, decide, linkDevice, poll, send, signIn, startLogin } from "./helpers.js";
 
@@ -26,77 +26,42 @@ async function create(person: string, path: string, body: unknown) {
 const idOf = (person: string) =>
   database.select().from(user).where(eq(user.email, `${person}@example.com`)).get()!.id;
 
-async function invite(inviter: string, groupId: string, ...people: string[]) {
-  const { token } = await create(inviter, `/orgs/${orgId}/invites`, { groupId });
+async function invite(...people: string[]) {
+  const { token } = await create("sam", `/orgs/${orgId}/invites`, {});
   for (const person of people) {
     expect((await as(person, "POST", "/invites/accept", { token })).status).toBe(200);
   }
 }
 
 let orgId: string;
-let root: string;
-let engineering: string;
-let vision: string;
-let sales: string;
 
-/**
- * Acme has Engineering (containing Vision) and Sales.
- * sam: owner, ada: org admin, eli: Engineering admin, vic: Vision member, sue: Sales member.
- * olga owns a separate org.
- */
+/** sam owns Acme, ada is an admin, vic and sue are members. olga owns a separate org. */
 beforeEach(async () => {
-  for (const person of ["sam", "ada", "eli", "vic", "sue", "olga"]) cookies[person] = await signIn(person);
+  for (const person of ["sam", "ada", "vic", "sue", "olga"]) cookies[person] = await signIn(person);
   orgId = (await create("sam", "/orgs", { name: "Acme" })).id;
-  root = (await read<OrgDetails>("sam", `/orgs/${orgId}`)).groups[0]!.id;
-  const addGroup = async (name: string, parentId: string) =>
-    (await create("sam", `/orgs/${orgId}/groups`, { name, parentId })).id;
-  engineering = await addGroup("Engineering", root);
-  vision = await addGroup("Vision", engineering);
-  sales = await addGroup("Sales", root);
-  await invite("sam", root, "ada");
-  await invite("sam", engineering, "eli");
-  await invite("sam", vision, "vic");
-  await invite("sam", sales, "sue");
+  await invite("ada", "vic", "sue");
   await as("sam", "PATCH", `/orgs/${orgId}/members/${idOf("ada")}`, { role: "admin" });
-  await as("sam", "PUT", `/orgs/${orgId}/groups/${engineering}/members/${idOf("eli")}`, { role: "admin" });
 });
 
 describe("permissions", () => {
-  // Expected status for: owner, org admin, Engineering admin, ordinary member, outsider.
-  const everyone = ["sam", "ada", "eli", "vic", "olga"] as const;
+  // Expected status for: owner, admin, ordinary member, outsider.
+  const everyone = ["sam", "ada", "vic", "olga"] as const;
   const cases: [string, number[], () => [string, string, unknown?]][] = [
-    ["view the org", [200, 200, 200, 200, 404], () => ["GET", ""]],
-    ["list org members", [200, 200, 200, 403, 404], () => ["GET", "/members"]],
-    ["list group members", [200, 200, 403, 403, 404], () => ["GET", `/groups/${sales}/members`]],
-    ["list Vision members", [200, 200, 200, 403, 404], () => ["GET", `/groups/${vision}/members`]],
-    ["rename the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { name: "New" }]],
-    ["change the address", [204, 403, 403, 403, 404], () => ["PATCH", "", { address: "new-acme" }]],
-    ["delete the org", [204, 403, 403, 403, 404], () => ["DELETE", "", { name: "Acme" }]],
-    ["change an org role", [204, 403, 403, 403, 404], () => ["PATCH", `/members/${idOf("sue")}`, { role: "admin" }]],
-    ["remove a member from the org", [204, 204, 403, 403, 404], () => ["DELETE", `/members/${idOf("sue")}`]],
-    ["remove an org admin", [204, 204, 403, 403, 404], () => ["DELETE", `/members/${idOf("ada")}`]],
-    ["add a department", [201, 201, 403, 403, 404], () => ["POST", "/groups", { name: "Legal", parentId: root }]],
-    ["add a team in Engineering", [201, 201, 201, 403, 404], () => ["POST", "/groups", { name: "Web", parentId: engineering }]],
-    ["add a team in Sales", [201, 201, 403, 403, 404], () => ["POST", "/groups", { name: "Web", parentId: sales }]],
-    ["rename Engineering", [204, 204, 204, 403, 404], () => ["PATCH", `/groups/${engineering}`, { name: "R&D" }]],
-    ["rename Vision", [204, 204, 204, 403, 404], () => ["PATCH", `/groups/${vision}`, { name: "Sight" }]],
-    ["rename Sales", [204, 204, 403, 403, 404], () => ["PATCH", `/groups/${sales}`, { name: "Deals" }]],
-    ["move Vision", [204, 204, 403, 403, 404], () => ["PATCH", `/groups/${vision}`, { parentId: sales }]],
-    ["delete Vision", [204, 204, 204, 403, 404], () => ["DELETE", `/groups/${vision}`]],
-    ["delete Sales", [204, 204, 403, 403, 404], () => ["DELETE", `/groups/${sales}`]],
-    ["add someone to Vision", [204, 204, 204, 403, 404], () => ["PUT", `/groups/${vision}/members/${idOf("sue")}`, { role: "member" }]],
-    ["add someone to Sales", [204, 204, 403, 403, 404], () => ["PUT", `/groups/${sales}/members/${idOf("vic")}`, { role: "admin" }]],
-    ["remove someone from Vision", [204, 204, 204, 403, 404], () => ["DELETE", `/groups/${vision}/members/${idOf("vic")}`]],
-    ["remove someone from Sales", [204, 204, 403, 403, 404], () => ["DELETE", `/groups/${sales}/members/${idOf("sue")}`]],
-    ["invite to the org", [201, 201, 403, 403, 404], () => ["POST", "/invites", { groupId: root }]],
-    ["invite to Vision", [201, 201, 201, 403, 404], () => ["POST", "/invites", { groupId: vision }]],
-    ["invite to Sales", [201, 201, 403, 403, 404], () => ["POST", "/invites", { groupId: sales }]],
-    ["see the usage of a group they are not in", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/usage?period=all`]],
-    ["hide individuals", [204, 403, 403, 403, 404], () => ["PATCH", "", { showsIndividuals: false }]],
-    ["hide names in the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { anonymizesPeople: true }]],
-    ["hide names in Vision", [204, 204, 204, 403, 404], () => ["PATCH", `/groups/${vision}`, { anonymizesPeople: true }]],
-    ["choose their own nickname", [204, 204, 204, 204, 404], () => ["PUT", "/nickname", { nickname: "Ghost" }]],
-    ["join a closed group", [403, 403, 403, 403, 404], () => ["POST", `/groups/${sales}/join`]],
+    ["view the org", [200, 200, 200, 404], () => ["GET", ""]],
+    ["list org members", [200, 200, 403, 404], () => ["GET", "/members"]],
+    ["rename the org", [204, 403, 403, 404], () => ["PATCH", "", { name: "New" }]],
+    ["change the address", [204, 403, 403, 404], () => ["PATCH", "", { address: "new-acme" }]],
+    ["delete the org", [204, 403, 403, 404], () => ["DELETE", "", { name: "Acme" }]],
+    ["change an org role", [204, 403, 403, 404], () => ["PATCH", `/members/${idOf("sue")}`, { role: "admin" }]],
+    ["remove a member from the org", [204, 204, 403, 404], () => ["DELETE", `/members/${idOf("sue")}`]],
+    ["remove an org admin", [204, 204, 403, 404], () => ["DELETE", `/members/${idOf("ada")}`]],
+    ["invite to the org", [201, 201, 403, 404], () => ["POST", "/invites", {}]],
+    ["list invites", [200, 200, 403, 404], () => ["GET", "/invites"]],
+    ["see the usage", [200, 200, 200, 404], () => ["GET", "/usage?period=all"]],
+    ["download the usage", [200, 200, 403, 404], () => ["GET", "/usage.csv?period=all"]],
+    ["hide individuals", [204, 403, 403, 404], () => ["PATCH", "", { showsIndividuals: false }]],
+    ["hide names", [204, 403, 403, 404], () => ["PATCH", "", { anonymizesPeople: true }]],
+    ["choose their own nickname", [204, 204, 204, 404], () => ["PUT", "/nickname", { nickname: "Ghost" }]],
   ];
   const checks = cases.flatMap(([action, statuses, build]) =>
     everyone.map((person, index) => ({ action, person, status: statuses[index]!, build })),
@@ -106,30 +71,16 @@ describe("permissions", () => {
     expect((await as(person, method, `/orgs/${orgId}${path}`, body)).status).toBe(status);
   });
 
-  test("groups, members and invites of another org are out of reach", async () => {
+  test("members and invites of another org are out of reach", async () => {
     const other = (await create("olga", "/orgs", { name: "Other" })).id;
-    const otherRoot = (await read<OrgDetails>("olga", `/orgs/${other}`)).groups[0]!.id;
-    const inviteId = (await create("sam", `/orgs/${orgId}/invites`, { groupId: sales })) && database.select().from(invites).all().at(-1)!.id;
-    const attempts: [string, string, unknown?][] = [
-      ["PATCH", `/groups/${sales}`, { name: "Stolen" }],
-      ["DELETE", `/groups/${sales}`],
-      ["POST", "/groups", { name: "Mole", parentId: sales }],
-      ["PUT", `/groups/${sales}/members/${idOf("olga")}`, { role: "admin" }],
-      ["PUT", `/groups/${otherRoot}/members/${idOf("sue")}`, { role: "admin" }],
-      ["GET", `/groups/${sales}/members`],
-      ["GET", `/groups/${sales}/usage?period=all`],
-      ["POST", "/invites", { groupId: sales }],
-      ["DELETE", `/invites/${inviteId}`],
-      ["DELETE", `/members/${idOf("sue")}`],
-    ];
-    for (const [method, path, body] of attempts) {
-      const { status } = await as("olga", method, `/orgs/${other}${path}`, body);
-      expect([path, status]).toEqual([path, path.includes(otherRoot) ? 400 : 404]);
-    }
+    await create("sam", `/orgs/${orgId}/invites`, {});
+    const inviteId = database.select().from(invites).all().at(-1)!.id;
+    expect((await as("olga", "DELETE", `/orgs/${other}/invites/${inviteId}`)).status).toBe(404);
+    expect((await as("olga", "DELETE", `/orgs/${other}/members/${idOf("sue")}`)).status).toBe(404);
   });
 
   test("managers see emails and who is sharing", async () => {
-    const [person] = await read<OrgMember[]>("eli", `/orgs/${orgId}/members`);
+    const [person] = await read<OrgMember[]>("ada", `/orgs/${orgId}/members`);
     expect(person).toHaveProperty("email");
     expect(person).toHaveProperty("isSharing");
   });
@@ -162,50 +113,9 @@ describe("owners", () => {
   });
 });
 
-describe("groups", () => {
-  const find = async (id: string) =>
-    (await read<OrgDetails>("vic", `/orgs/${orgId}`)).groups.find((group) => group.id === id) as GroupSummary;
-
-  test("the top-level group carries the name it was created with, also after renaming", async () => {
-    expect((await find(root)).name).toBe("Acme");
-    await as("sam", "PATCH", `/orgs/${orgId}`, { name: "Acme Labs" });
-    expect((await find(root)).name).toBe("Acme Labs");
-  });
-
-  test("counts include subgroups and count each person once", async () => {
-    expect((await find(engineering)).memberCount).toBe(2);
-    await as("sam", "PUT", `/orgs/${orgId}/groups/${engineering}/members/${idOf("vic")}`, { role: "member" });
-    expect((await find(engineering)).memberCount).toBe(2);
-    expect((await find(root)).memberCount).toBe(5);
-  });
-
-  test("a group cannot be moved inside itself", async () => {
-    for (const parentId of [engineering, vision]) {
-      const response = await as("sam", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { parentId });
-      expect([response.status, await response.json()]).toEqual([400, { error: "group_inside_itself" }]);
-    }
-  });
-
-  test("names must be unique next to each other, and groups with subgroups stay", async () => {
-    expect((await as("sam", "POST", `/orgs/${orgId}/groups`, { name: "sales", parentId: root })).status).toBe(409);
-    expect((await as("sam", "POST", `/orgs/${orgId}/groups`, { name: "sales", parentId: engineering })).status).toBe(201);
-    expect((await as("sam", "DELETE", `/orgs/${orgId}/groups/${engineering}`)).status).toBe(409);
-    expect((await as("sam", "DELETE", `/orgs/${orgId}/groups/${root}`)).status).toBe(400);
-  });
-
-  test("open groups can be joined and left", async () => {
-    await as("sam", "PATCH", `/orgs/${orgId}/groups/${sales}`, { allowSelfJoin: true });
-    expect((await as("vic", "POST", `/orgs/${orgId}/groups/${sales}/join`)).status).toBe(204);
-    expect((await find(sales)).myRole).toBe("member");
-    expect((await as("vic", "DELETE", `/orgs/${orgId}/groups/${sales}/members/${idOf("vic")}`)).status).toBe(204);
-    expect((await find(sales)).myRole).toBeNull();
-  });
-
-  test("joining an open group again does not change an admin into a member", async () => {
-    await as("sam", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { allowSelfJoin: true });
-    await as("eli", "POST", `/orgs/${orgId}/groups/${engineering}/join`);
-    expect((await as("eli", "PATCH", `/orgs/${orgId}/groups/${engineering}`, { name: "R&D" })).status).toBe(204);
-  });
+test("the org counts its members and tells managers apart", async () => {
+  expect(await read<OrgDetails>("vic", `/orgs/${orgId}`)).toMatchObject({ name: "Acme", memberCount: 4, canManage: false });
+  expect(await read<OrgDetails>("ada", `/orgs/${orgId}`)).toMatchObject({ canManage: true });
 });
 
 describe("custom addresses", () => {
@@ -217,9 +127,8 @@ describe("custom addresses", () => {
     for (const key of [id, "night-owls", "NIGHT-OWLS"]) {
       expect(await read("sam", `/orgs/${key}`)).toMatchObject({ id, name: "Early Birds", address: "night-owls" });
     }
-    const { groups: [top] } = await read<OrgDetails>("sam", "/orgs/night-owls");
-    await create("sam", "/orgs/night-owls/invites", { groupId: top!.id });
-    expect((await as("sam", "GET", `/orgs/night-owls/groups/${top!.id}/usage?period=all`)).status).toBe(200);
+    await create("sam", "/orgs/night-owls/invites", {});
+    expect((await as("sam", "GET", "/orgs/night-owls/usage?period=all")).status).toBe(200);
     expect((await as("vic", "GET", "/orgs/night-owls")).status).toBe(404);
   });
 
@@ -243,10 +152,8 @@ describe("custom addresses", () => {
   });
 
   test("a group ID is 24 letters and digits, which is too long to be taken as an address", async () => {
-    for (const id of [orgId, root, engineering]) {
-      expect(id).toMatch(/^[a-z0-9]{24}$/);
-      expect((await as("olga", "POST", "/orgs", { name: "Copy", address: id })).status).toBe(400);
-    }
+    expect(orgId).toMatch(/^[a-z0-9]{24}$/);
+    expect((await as("olga", "POST", "/orgs", { name: "Copy", address: orgId })).status).toBe(400);
   });
 
   test("an address is optional and belongs to one group", async () => {
@@ -284,9 +191,9 @@ describe("custom addresses", () => {
 
 describe("joining", () => {
   test("an invite works for the allowed number of people and shows where it leads", async () => {
-    const { token } = await create("sam", `/orgs/${orgId}/invites`, { groupId: sales, maxUses: 1 });
+    const { token } = await create("sam", `/orgs/${orgId}/invites`, { maxUses: 1 });
     const preview = await as("olga", "POST", "/invites/preview", { token });
-    expect(await preview.json()).toEqual({ orgName: "Acme", groupName: "Sales" } satisfies InvitePreview);
+    expect(await preview.json()).toEqual({ orgName: "Acme" } satisfies InvitePreview);
     // Someone already in the group does not use up the place.
     expect((await as("sue", "POST", "/invites/accept", { token })).status).toBe(200);
     expect((await as("olga", "POST", "/invites/accept", { token })).status).toBe(200);
@@ -296,11 +203,11 @@ describe("joining", () => {
 
   test("expired, revoked and invented invites do not work", async () => {
     const accept = async (token: string) => (await as("olga", "POST", "/invites/accept", { token })).status;
-    const revoked = await create("sam", `/orgs/${orgId}/invites`, { groupId: root });
+    const revoked = await create("sam", `/orgs/${orgId}/invites`, {});
     for (const { id } of await read<{ id: string }[]>("sam", `/orgs/${orgId}/invites`)) {
       expect((await as("sam", "DELETE", `/orgs/${orgId}/invites/${id}`)).status).toBe(204);
     }
-    const expired = await create("sam", `/orgs/${orgId}/invites`, { groupId: root, expiresInDays: 1 });
+    const expired = await create("sam", `/orgs/${orgId}/invites`, { expiresInDays: 1 });
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 86_400_000 });
     expect([await accept(revoked.token), await accept(expired.token), await accept("nope")]).toEqual([404, 404, 404]);
   });
@@ -375,17 +282,16 @@ describe("sharing devices", () => {
     expect(await read("vic", "/me/devices")).toEqual([]);
   });
 
-  test("leaving the org removes the person's groups and sharing, but not their device", async () => {
+  test("leaving the org removes the person's sharing, but not their device", async () => {
     await linkDevice(cookies.vic!, [{ orgId, includeHistory: true }]);
     expect((await as("vic", "DELETE", `/orgs/${orgId}/members/${idOf("vic")}`)).status).toBe(204);
     expect(shares()).toHaveLength(0);
-    expect(database.select().from(groupMembers).where(eq(groupMembers.userId, idOf("vic"))).all()).toEqual([]);
     expect(database.select().from(orgMembers).where(eq(orgMembers.userId, idOf("vic"))).all()).toEqual([]);
     expect(await read<unknown[]>("vic", "/me/devices")).toHaveLength(1);
   });
 });
 
-test("deleting a top-level group needs its name, and leaves people, devices and other groups alone", async () => {
+test("deleting a group needs its name, and leaves people, devices and other groups alone", async () => {
   await linkDevice(cookies.vic!, [{ orgId, includeHistory: true }]);
   const other = (await create("olga", "/orgs", { name: "Friends" })).id;
   expect((await as("sam", "DELETE", `/orgs/${orgId}`, { name: "acme" })).status).toBe(400);
@@ -393,10 +299,9 @@ test("deleting a top-level group needs its name, and leaves people, devices and 
 
   expect((await as("sam", "DELETE", `/orgs/${orgId}`, { name: "Acme" })).status).toBe(204);
   expect(database.select().from(orgs).all()).toMatchObject([{ id: other }]);
-  expect(database.select().from(groups).all()).toMatchObject([{ orgId: other }]);
   expect(database.select().from(orgMembers).all()).toMatchObject([{ orgId: other }]);
-  for (const table of [groupMembers, invites, deviceShares]) expect(database.select().from(table).all()).toEqual([]);
+  for (const table of [invites, deviceShares]) expect(database.select().from(table).all()).toEqual([]);
   expect(database.select().from(devices).all()).toHaveLength(1);
-  expect(database.select().from(user).all()).toHaveLength(6);
+  expect(database.select().from(user).all()).toHaveLength(5);
   expect((await as("vic", "GET", `/orgs/${orgId}`)).status).toBe(404);
 });

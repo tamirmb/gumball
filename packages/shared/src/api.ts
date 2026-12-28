@@ -43,7 +43,6 @@ export interface DeviceSummary {
 }
 
 export type OrgRole = "owner" | "admin" | "member";
-export type GroupRole = "admin" | "member";
 
 /**
  * What a group's custom address may look like. The length keeps it shorter than
@@ -64,20 +63,6 @@ export interface Me {
   joinableOrgs: { id: string; name: string }[];
 }
 
-export interface GroupSummary {
-  id: string;
-  /** Null only for the root group, which contains everyone. */
-  parentId: string | null;
-  name: string;
-  allowSelfJoin: boolean;
-  /** Set on this group itself. A group above it can also hide names here. */
-  anonymizesPeople: boolean;
-  /** Counts people in subgroups too, each person once. */
-  memberCount: number;
-  myRole: GroupRole | null;
-  canManage: boolean;
-}
-
 export interface OrgDetails {
   id: string;
   name: string;
@@ -88,8 +73,12 @@ export interface OrgDetails {
   timezone: string;
   /** When off, only managers see each person's usage. */
   showsIndividuals: boolean;
+  /** Members see "Anonymous" instead of other people's names on the leaderboard. */
+  anonymizesPeople: boolean;
+  memberCount: number;
+  /** True for owners and admins, who see the overview, the people and invites. */
+  canManage: boolean;
   myNickname: string | null;
-  groups: GroupSummary[];
 }
 
 export interface OrgMember {
@@ -100,23 +89,14 @@ export interface OrgMember {
   isSharing: boolean;
 }
 
-export interface GroupMember {
-  userId: string;
-  name: string;
-  role: GroupRole;
-}
-
 export interface InviteSummary {
   id: string;
-  groupId: string;
   expiresAt: string;
   remainingUses: number;
 }
 
 export interface InvitePreview {
   orgName: string;
-  /** Null when the invite is for the org as a whole. */
-  groupName: string | null;
 }
 
 export const PERIODS = ["today", "week", "month", "30days", "all"] as const;
@@ -160,17 +140,6 @@ export interface PersonUsage {
   usage: UsageTotals;
 }
 
-export interface SubgroupUsage {
-  /** Null, like the name, for people who are in none of the subgroups. */
-  id: string | null;
-  name: string | null;
-  memberCount: number;
-  activePeople: number;
-  /** Null, like the usage, when too few people were active to show totals without revealing them. */
-  sessions: number | null;
-  usage: UsageTotals | null;
-}
-
 /** The whole group's totals, trend and mix. Only for people who manage the group. */
 export interface GroupOverview {
   memberCount: number;
@@ -194,8 +163,6 @@ export interface GroupUsage {
   /** True when this viewer sees "Anonymous" in place of everyone else's name. */
   arePeopleAnonymous: boolean;
   people: PersonUsage[];
-  /** Someone in two subgroups counts toward both. */
-  subgroups: SubgroupUsage[];
   /** What the period can be filtered by, whatever filter is active now. */
   filters: { models: string[]; apps: string[] };
   /** Null for viewers who do not manage the group. */

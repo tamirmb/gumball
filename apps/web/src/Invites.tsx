@@ -7,7 +7,7 @@ import { Button, ErrorMessage, Section, Table } from "./components.js";
 import { CopyButton } from "./feedback.js";
 import { describeError, useChange } from "./queries.js";
 
-export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) {
+export function Invites({ orgId }: { orgId: string }) {
   const [link, setLink] = useState<string>();
   const create = useChange<{ token: string }>();
   const remove = useChange();
@@ -16,7 +16,7 @@ export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) 
     queryFn: () => request<InviteSummary[]>("GET", `/api/v1/orgs/${orgId}/invites`),
   });
   const error = create.error ?? remove.error ?? invites.error;
-  const rows = (invites.data ?? []).filter((invite) => invite.groupId === groupId);
+  const rows = invites.data ?? [];
   return (
     <Section title="Invites">
       <p>An invite link works for 7 days and up to 25 people.</p>
@@ -25,7 +25,7 @@ export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) 
         disabled={create.isPending}
         onClick={() =>
           create.mutate(
-            { method: "POST", path: `/orgs/${orgId}/invites`, body: { groupId } },
+            { method: "POST", path: `/orgs/${orgId}/invites`, body: {} },
             { onSuccess: ({ token }) => setLink(`${window.location.origin}/invite?token=${token}`) },
           )
         }
