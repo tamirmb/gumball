@@ -1,0 +1,243 @@
+# tokencount: architecture (v0.1)
+
+How the product in `SPEC.md` is built. Phase 1 only, with notes where a later phase affects a choice now.
+
+## 1. Overview
+
+```
+Employee machine                            VPS (Docker Compose)
+~/.claude/projects/**/*.jsonl
+        |
+   collector CLI ----- HTTPS, hourly totals ----> Caddy (HTTPS)
+   (local state DB)                                 |
+                                                    v
+Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
+                                                    |
+                                                    v
+                                              SQLite file --> Litestream --> R2 or S3
+```
+
+- **Collector:** reads transcripts, removes duplicates, uploads hourly totals.
+- **App:** one Node process that serves the API and site, and runs scheduled jobs.
+- **SQLite:** the only data store. Exactly one app container may run at a time.
+
+## 2. Stack
+
+- **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
+- **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
+- **Site:** React, Vite, TanStack Router and Query, Tailwind, shadcn/ui, Recharts, Playwright
+- **Collector:** npm CLI on Node 22.13 or later. Uses the built-in `node:sqlite`, so there is no native module to compile.
+- **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
+
+```
+packages/shared      upload schema, metric definitions
+packages/collector   CLI: parsing, local state, sync
+apps/server          API, auth, permissions, queries, jobs, migrations
+apps/web             React site
+deploy/              Compose file, Caddyfile, Litestream config
+```
+
+## 3. Collector
+
+### Commands
+
+- `login`: link this machine to an account
+- `sync`: upload new totals (`--dry-run` prints the exact payload and sends nothing)
+- `status`: account, last sync, pending totals
+- `install-hook` and `uninstall-hook`
+- `logout`: revoke the device token and delete it locally
+
+### Reading transcripts
+
+1. Find every `.jsonl` file **recursively** under `~/.claude/projects`, or under `CLAUDE_CONFIG_DIR` if set. Subagent usage lives in nested `subagents/` folders.
+2. Read each file from its saved byte offset. Stop at the last complete line, because Claude Code may still be writing. If a file shrank, read it again from the start.
+3. Keep only assistant records with a `usage` block. Skip placeholder models such as `<synthetic>`.
+4. Skip any (message.id, requestId) already counted.
+5. Add the record to its hourly bucket and mark the bucket as pending.
+
+Unknown fields are ignored. Malformed records are counted and shown by `status`, so a format change is visible instead of silent.
+
+### Local state
+
+A small SQLite file in the user's config directory holds file offsets, counted record keys, bucket totals and pending flags. Each read is one transaction, so a crash or two overlapping syncs cannot double count.
+
+The state belongs to one account. If a different account logs in, only records created after that login are uploaded to it.
+
+### Running automatically
+
+- **Claude Code hook (built first):** `Stop` and `SessionEnd` start a detached sync and return immediately. `Stop` syncs are limited to one every 5 minutes.
+- **OS scheduler (built second):** hourly, for machines where managed settings block user hooks.
+
+Failed uploads stay pending and are retried on the next run. A sync failure must never interrupt Claude Code.
+
+## 4. Sync protocol
+
+`POST /api/v1/usage`, authenticated with the device token, up to 500 buckets per request:
+
+```json
+{
+  "schemaVersion": 1,
+  "collectorVersion": "0.1.0",
+  "parserVersion": 1,
+  "buckets": [{
+    "hour": "2026-12-28T15:00:00Z",
+    "sessionId": "...",
+    "model": "claude-opus-5-5",
+    "entrypoint": "cli",
+    "speed": "standard",
+    "inputTokens": 2,
+    "outputTokens": 1888,
+    "thinkingTokens": 1552,
+    "cacheReadTokens": 17691,
+    "cacheWrite5mTokens": 0,
+    "cacheWrite1hTokens": 23660,
+    "responseCount": 1,
+    "webSearchCount": 0,
+    "webFetchCount": 0
+  }]
+}
+```
+
+The user and device come from the token, never from the payload. The response lists rejected buckets with reasons.
+
+### Merge rule
+
+The server stores one row per **(user, hour, session, model, entrypoint, speed)**.
+
+- **Same parser version:** keep the larger value of each count. Transcripts only grow, so a smaller number means missing data, not a correction.
+- **Newer parser version:** replace the row. The collector re-uploads only sessions whose transcripts are still on disk.
+- **Older parser version:** ignore.
+
+Repeated, late or out-of-order uploads are therefore safe. The device is stored on the row but is **not** part of the key. Otherwise, reinstalling the collector would count the last 30 days twice.
+
+### Validation
+
+- **Reject:** negative counts, thinking tokens above output tokens, hours in the future
+- **Accept but flag for admins:** implausibly high hourly totals
+- **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
+
+## 5. Data model
+
+Better Auth owns its tables for users, sign-in accounts, sessions and device codes. We own:
+
+- **orgs:** name, timezone, allowed Google domain
+- **org_members:** org, user, role (owner, admin, member), pseudonym
+- **groups:** org, parent group, name, optional timezone, allows self-join, shows individuals
+- **group_members:** group, user, role (admin, member)
+- **invites:** org, optional group, hashed token, expiry, remaining uses
+- **devices:** user, name, hashed token, collector version, last sync, revoked date
+- **device_shares:** device, org, start date (approval time, or 30 days earlier if the user ticks "include the last 30 days")
+- **usage_buckets:** the fields in section 4, plus user, device, source, flag, cost and price version
+- **leaderboards:** group, name, metric, time window, filters, rank by (member or subgroup), visibility
+
+Every org gets a root group containing all of its members. Boards always attach to a group, so "whole company" is not a special case.
+
+Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
+
+## 6. Metrics
+
+- **Raw tokens:** input + output + cache read + cache write. Thinking tokens are already part of output, so they are displayed but never added.
+- **API-equivalent cost:** each token type times its price, plus paid server tools. Stored in whole millionths of a dollar.
+- **Sessions:** distinct session IDs. **Messages:** distinct model responses.
+- **Active user:** at least one response in the period.
+
+Prices live in a versioned file in the repo, by model, speed and effective date. Cost is calculated on upload, and a job recalculates affected rows when prices change. A model with no price has an empty cost and is shown as "unpriced", never as $0.
+
+## 7. Leaderboard queries
+
+1. Check that the viewer may see the board.
+2. Find the group's members, including subgroups, counting each person once.
+3. Turn the time window into UTC start and end times using the group's timezone.
+4. Sum matching buckets from devices shared with this org, starting at each share's start date.
+5. Rank, then apply pseudonyms and visibility rules **on the server**.
+
+Trend charts sum by UTC hour in SQL, then combine hours into local days in code, which handles daylight saving changes. In timezones offset by 30 or 45 minutes, usage near midnight can land on the adjacent day.
+
+Reports use **current** group membership. Someone in two departments counts toward both, so department totals can add up to more than the company total.
+
+There are no pre-computed summaries at first. Add daily ones only if measured queries are slow.
+
+## 8. Sign-in and permissions
+
+### Website
+
+Google sign-in through Better Auth. In the company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
+
+The first owner is named in server config. Org creation can be switched off, which is the company default.
+
+### Collector
+
+1. `login` starts Better Auth's device flow and opens the browser.
+2. The user signs in, checks the code and chooses which org this device shares with, and whether to include the last 30 days.
+3. Better Auth gives the collector a **full session token**.
+4. The collector exchanges it for our own **device token** and ends that session.
+
+A device token can only upload usage and read its own sync status. It is stored hashed on the server, and in a file only the user can read on their machine. Users can revoke it from the site.
+
+### Who can do what
+
+| Action | Owner | Org admin | Group admin | Member |
+|---|---|---|---|---|
+| Manage org settings and admins | Yes | No | No | No |
+| Manage groups, invites and members | Yes | Yes | Own group and below | No |
+| Manage boards | Yes | Yes | Own group and below | No |
+| See named individuals | Yes | Yes | Own group and below | If the group allows it |
+| See private boards | Yes | Yes | Own group and below | Own groups |
+| See org-wide boards | Yes | Yes | Yes | Yes |
+
+All checks go through one server module, and every org query requires an org ID.
+
+When a group hides individuals, members also cannot see totals for fewer than 3 active people, because those would reveal someone's usage.
+
+## 9. Site pages
+
+- Sign-in, invite acceptance, device approval
+- Org home: root group dashboard
+- Group: dashboard, boards, members, settings
+- Leaderboard: ranking, metric toggle, filters, token breakdown
+- My usage: totals and linked devices
+- Org admin: groups, members, invites, flagged data, CSV export
+- Account: data export and deletion
+
+## 10. Scheduled jobs
+
+These run inside the app and are safe to run twice:
+
+- Daily: remove expired invites, sessions and device codes
+- After a price update: recalculate cost
+
+## 11. Deployment and operations
+
+- **Release:** GitHub Actions tests, builds the image and pushes it to a registry, then the VPS pulls and restarts. This means a few seconds of downtime.
+- **Migrations:** run on startup, after a local database snapshot. Each must work with the previous app version, so rollback is just running the older image.
+- **Secrets:** an environment file on the VPS readable only by the deploy user.
+- **Server:** key-only SSH, firewall open for SSH and web only, automatic security updates.
+- **Backups:** Litestream streams continuously to a private bucket. A restore must succeed before launch and be repeated quarterly.
+- **Deletion:** deleted data can remain in backups until their retention period ends. Default: 30 days.
+- **Monitoring:** external check of `/healthz`, plus alerts for disk space and stale backups.
+- **Logs:** never include tokens or upload bodies.
+
+## 12. Testing priorities
+
+- **Parser:** sanitized transcript samples covering duplicates, subagents, partial lines, truncation and unknown fields
+- **Merge rule:** repeated, out-of-order and reinstalled uploads give the same totals
+- **Permissions:** every row of the table above, plus cross-org access attempts
+- **Time:** daylight saving changes in both directions
+- **Privacy:** uploads contain only the fields in section 4
+
+## 13. Build order
+
+1. **Prove device login** with Better Auth and SQLite
+2. **Collector parsing** with `sync --dry-run`, useful locally with no server
+3. **Upload and "my usage"**, then deploy to the VPS with backups
+4. **Orgs, groups, invites and permissions**
+5. **Leaderboards and group dashboards**
+6. **CSV export, data export and deletion, OS scheduler**
+
+## 14. Known limits
+
+- Usage is self-reported and can be faked.
+- Usage older than the machine's transcript retention cannot be recovered.
+- Claude Code's transcript format is internal and may change without notice.
+- Dev containers, WSL and remote machines each need their own collector login.
+- If a forked session copies old records and local state is then lost, those records could count under both sessions. No copied records appeared in the sample checked.
