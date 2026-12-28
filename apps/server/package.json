@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env.development scripts/dev.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:auth-schema": "pnpm dlx auth@1.7.32 generate --config scripts/auth-schema-config.ts --output src/db/auth-schema.ts --yes",
@@ -10,6 +12,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.2.0",
+    "@tokencount/shared": "workspace:*",
     "better-auth": "1.7.32",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
@@ -20,6 +23,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "drizzle-kit": "0.31.11",
+    "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

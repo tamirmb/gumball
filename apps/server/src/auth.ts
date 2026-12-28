@@ -12,6 +12,8 @@ export interface AuthConfig {
   googleClientSecret: string;
   /** Google Workspace domain allowed to sign in. Omit to allow any Google account. */
   googleHostedDomain?: string;
+  /** Set only by scripts/dev.ts, which is never part of a production build. */
+  passwordSignInForDevelopment?: boolean;
 }
 
 export function createAuth(database: BetterSQLite3Database<any>, config: AuthConfig) {
@@ -19,6 +21,7 @@ export function createAuth(database: BetterSQLite3Database<any>, config: AuthCon
     baseURL: config.baseUrl,
     secret: config.secret,
     database: drizzleAdapter(database, { provider: "sqlite" }),
+    emailAndPassword: { enabled: config.passwordSignInForDevelopment ?? false },
     socialProviders: {
       google: {
         clientId: config.googleClientId,

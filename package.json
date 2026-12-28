@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "pnpm --parallel --filter @tokencount/server --filter @tokencount/web dev",
     "collector": "pnpm --silent --filter @tokencount/collector build && node packages/collector/dist/cli.js",
     "test": "pnpm -r --parallel test",
-    "typecheck": "pnpm -r --parallel typecheck"
+    "typecheck": "pnpm -r --parallel typecheck",
+    "e2e": "pnpm --filter @tokencount/collector build && pnpm --filter @tokencount/web e2e"
   }
 }

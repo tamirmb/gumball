@@ -9,7 +9,7 @@ Employee machine                            VPS (Docker Compose)
 ~/.claude/projects/**/*.jsonl
         |
    collector CLI ----- HTTPS, hourly totals ----> Caddy (HTTPS)
-   (local state DB)                                 |
+   (local state)                                    |
                                                     v
 Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
                                                     |
@@ -26,7 +26,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
 - **Site:** React, Vite, TanStack Router and Query, Tailwind, shadcn/ui, Recharts, Playwright
-- **Collector:** npm CLI on Node 22.13 or later. Uses the built-in `node:sqlite`, so there is no native module to compile.
+- **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
 ```
@@ -50,22 +50,22 @@ deploy/              Compose file, Caddyfile, Litestream config
 ### Reading transcripts
 
 1. Find every `.jsonl` file **recursively** under `~/.claude/projects`, or under `CLAUDE_CONFIG_DIR` if set. Subagent usage lives in nested `subagents/` folders.
-2. Read each file from its saved byte offset. Stop at the last complete line, because Claude Code may still be writing. If a file shrank, read it again from the start.
+2. Read each file line by line. Ignore an incomplete last line, because Claude Code may still be writing it.
 3. Keep only assistant records with a `usage` block. Skip placeholder models such as `<synthetic>`.
 4. Count each (message.id, requestId) once. Repeated lines keep the larger counts, and the earliest line decides the hour and session.
-5. Add the record to its hourly bucket and mark the bucket as pending.
+5. Add the record to its hourly bucket.
 
 Unknown fields are ignored. Malformed records are counted and shown by `status`, so a format change is visible instead of silent.
 
 ### Local state
 
-Not built yet. The dry run rereads every transcript each time; saved state arrives with uploading.
+Every sync rereads all transcripts, which is simpler than tracking file positions and takes well under a second for a typical user. Three small files in the user's config directory hold the login, the last linked account, and a fingerprint of each uploaded bucket. Only new or changed buckets are sent. Losing the fingerprints is harmless, because the merge rule ignores repeats.
 
-A small SQLite file in the user's config directory holds file offsets, counted record keys, bucket totals and pending flags. Each read is one transaction, so a crash or two overlapping syncs cannot double count.
-
-The state belongs to one account. If a different account logs in, only records created after that login are uploaded to it.
+If a different account links the machine, only records created after that login are uploaded to it. Local test servers are exempt.
 
 ### Running automatically
+
+Not built yet.
 
 - **Claude Code hook (built first):** `Stop` and `SessionEnd` start a detached sync and return immediately. `Stop` syncs are limited to one every 5 minutes.
 - **OS scheduler (built second):** hourly, for machines where managed settings block user hooks.
@@ -115,7 +115,7 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 ### Validation
 
 - **Reject:** negative counts, thinking tokens above output tokens, hours in the future
-- **Accept but flag for admins:** implausibly high hourly totals
+- **Accept but flag for admins:** implausibly high hourly totals (with the admin pages)
 - **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
 
 ## 5. Data model
@@ -143,7 +143,7 @@ Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 - **Sessions:** distinct session IDs. **Messages:** distinct model responses.
 - **Active user:** at least one response in the period.
 
-Prices live in a versioned file in the repo, by model, speed and effective date. Cost is calculated on upload, and a job recalculates affected rows when prices change. A model with no price has an empty cost and is shown as "unpriced", never as $0.
+Prices live in a versioned file in the repo, by model, speed and effective date. Not built yet; arrives with leaderboards. Cost is calculated on upload, and a job recalculates affected rows when prices change. A model with no price has an empty cost and is shown as "unpriced", never as $0.
 
 ## 7. Leaderboard queries
 
@@ -231,7 +231,7 @@ These run inside the app and are safe to run twice:
 
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
-3. **Upload and "my usage"**, then deploy to the VPS with backups
+3. **Upload and "my usage"** (done). Next: automatic sync through the Claude Code hook, then deploy to the VPS with backups
 4. **Orgs, groups, invites and permissions**
 5. **Leaderboards and group dashboards**
 6. **CSV export, data export and deletion, OS scheduler**
@@ -242,4 +242,4 @@ These run inside the app and are safe to run twice:
 - Usage older than the machine's transcript retention cannot be recovered.
 - Claude Code's transcript format is internal and may change without notice.
 - Dev containers, WSL and remote machines each need their own collector login.
-- If a forked session copies old records and local state is then lost, those records could count under both sessions. No copied records appeared in the sample checked.
+- If a forked session copies old records and the original transcript is later deleted, those records could count under both sessions. No copied records appeared in the sample checked.

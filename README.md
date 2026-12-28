@@ -1,0 +1,35 @@
+# tokencount
+
+Group leaderboards for Claude Code usage. See `SPEC.md` for the product and `ARCHITECTURE.md` for the design.
+
+## Try it locally
+
+Needs Node 22.13 or later and pnpm. No Google credentials required.
+
+```
+pnpm install
+pnpm dev                                                # then open http://localhost:5173
+pnpm collector login --server http://localhost:5173     # in a second terminal
+pnpm collector sync
+```
+
+Choose "Sign in as a local test user" on the sign-in page. The local database is `apps/server/data/dev.db`.
+
+## Checks
+
+```
+pnpm test        # unit and API tests
+pnpm typecheck
+pnpm e2e         # browser test, needs Google Chrome
+```
+
+## Google sign-in
+
+1. In Google Cloud, create an OAuth client of type "Web application".
+2. Set the consent screen to "Internal" to limit it to your Workspace.
+3. Add these redirect URIs:
+   - `http://localhost:5173/api/auth/callback/google` for local use
+   - `https://<your domain>/api/auth/callback/google` for production
+4. For local use, put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_HOSTED_DOMAIN` in `apps/server/.env.development`. Never commit this file.
+
+Production settings are listed in `apps/server/.env.example`.

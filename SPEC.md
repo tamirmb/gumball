@@ -74,7 +74,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - No CSV import or directory sync in the MVP.
 - **Roles:** org owner, org admin, group admin, member.
 - **Leaderboards:**
-  - **Metric toggle per board:** raw tokens, or API-equivalent cost.
+  - **Metric toggle per board:** API-equivalent cost (the default), or raw tokens.
   - **Token breakdown:** split by type (input, output, cache read, cache write, reasoning).
   - **Time windows:** today, week, month, all-time, or custom. Computed in the group's timezone.
   - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.

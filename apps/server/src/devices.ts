@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
-import { devices } from "./db/schema.js";
+import { devices, user } from "./db/schema.js";
 
 const TOKEN_PREFIX = "tcd_";
 
@@ -24,8 +24,9 @@ export function createDevice(database: AppDatabase, userId: string, name: string
 export function findActiveDevice(database: AppDatabase, token: string) {
   if (!token.startsWith(TOKEN_PREFIX)) return undefined;
   return database
-    .select()
+    .select({ device: devices, accountEmail: user.email })
     .from(devices)
+    .innerJoin(user, eq(user.id, devices.userId))
     .where(and(eq(devices.tokenHash, hashToken(token)), isNull(devices.revokedAt)))
     .get();
 }
@@ -38,4 +39,13 @@ export function revokeDevice(database: AppDatabase, userId: string, deviceId: st
     .where(and(eq(devices.id, deviceId), eq(devices.userId, userId), isNull(devices.revokedAt)))
     .run();
   return result.changes === 1;
+}
+
+export function listActiveDevices(database: AppDatabase, userId: string) {
+  return database
+    .select()
+    .from(devices)
+    .where(and(eq(devices.userId, userId), isNull(devices.revokedAt)))
+    .orderBy(desc(devices.createdAt))
+    .all();
 }
