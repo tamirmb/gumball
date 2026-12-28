@@ -240,9 +240,9 @@ describe("custom addresses", () => {
     expect(await change("owls")).toBe(409);
   });
 
-  test("a group ID is a cuid, which is too long to be taken as an address", async () => {
+  test("a group ID is 24 letters and digits, which is too long to be taken as an address", async () => {
     for (const id of [orgId, root, engineering]) {
-      expect(id).toMatch(/^[a-z][a-z0-9]{23}$/);
+      expect(id).toMatch(/^[a-z0-9]{24}$/);
       expect((await as("olga", "POST", "/orgs", { name: "Copy", address: id })).status).toBe(400);
     }
   });

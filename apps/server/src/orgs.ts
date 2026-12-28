@@ -1,7 +1,6 @@
 // Changes to orgs, groups, members and invites. Every function that acts inside
 // an org takes an Access, so nothing here runs without a permission check.
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { createId } from "@paralleldrive/cuid2";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import type {
   GroupMember,
   GroupRole,
@@ -21,6 +20,10 @@ import { listFeatures, requireFeature } from "./features.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
 const ROOT_GROUP_NAME = "Everyone";
+const ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/** Orgs and groups appear in links, so their IDs are shorter and easier on the eye than a UUID. */
+const createId = () => Array.from({ length: 24 }, () => ID_CHARACTERS[randomInt(ID_CHARACTERS.length)]).join("");
 
 export interface SignedInUser {
   id: string;
