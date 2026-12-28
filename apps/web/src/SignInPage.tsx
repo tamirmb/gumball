@@ -22,18 +22,18 @@ export function SignInPage() {
   });
 
   return (
-    <CenteredPage title="Sign in to tokencount">
-      <p className="text-sm">See how your group uses Claude Code.</p>
-      <Button variant="primary" disabled={signIn.isPending} onClick={() => signIn.mutate()}>
+    <CenteredPage title="Sign in">
+      <p>See how your group uses Claude Code.</p>
+      <Button variant="primary" isWide disabled={signIn.isPending} onClick={() => signIn.mutate()}>
         Continue with Google
       </Button>
       {import.meta.env.DEV && (
-        <p className="text-center text-sm">
+        <p className="small">
           Local test users:{" "}
           {["Sam", "Alex", "Riley"].map((person) => (
             <a
               key={person}
-              className="mx-1 underline"
+              style={{ marginLeft: 8 }}
               href={`/dev/sign-in?as=${person.toLowerCase()}&next=${encodeURIComponent(returnPath)}`}
             >
               {person}

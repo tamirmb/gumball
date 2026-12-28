@@ -2,7 +2,9 @@ import type { InviteSummary } from "@tokencount/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { request } from "./api.js";
+import { Icon } from "./artwork.js";
 import { Button, ErrorMessage, Section, Table } from "./components.js";
+import { CopyButton } from "./feedback.js";
 import { describeError, useChange } from "./queries.js";
 
 export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) {
@@ -17,8 +19,9 @@ export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) 
   const rows = (invites.data ?? []).filter((invite) => invite.groupId === groupId);
   return (
     <Section title="Invites">
-      <p className="text-sm">An invite link works for 7 days and up to 25 people.</p>
+      <p>An invite link works for 7 days and up to 25 people.</p>
       <Button
+        variant="primary"
         disabled={create.isPending}
         onClick={() =>
           create.mutate(
@@ -27,15 +30,16 @@ export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) 
           )
         }
       >
+        <Icon name="invite" size={16} />
         Create invite link
       </Button>
       {link && (
-        <div className="space-y-2 text-sm">
-          <p>Copy this link now. It will not be shown again.</p>
-          <code data-testid="invite-link" className="block break-all">
-            {link}
-          </code>
-          <Button onClick={() => navigator.clipboard.writeText(link)}>Copy</Button>
+        <div className="panel lift stack-2">
+          <h3>Copy this link now. It will not be shown again.</h3>
+          <div className="copyline">
+            <code data-testid="invite-link">{link}</code>
+            <CopyButton text={link} />
+          </div>
         </div>
       )}
       {rows.length > 0 && (
@@ -48,10 +52,11 @@ export function Invites({ orgId, groupId }: { orgId: string; groupId: string }) 
               new Date(invite.expiresAt).toLocaleString(),
               invite.remainingUses,
               <Button
+                isSmall
                 disabled={remove.isPending}
                 onClick={() => {
                   setLink(undefined);
-                  remove.mutate({ method: "DELETE", path: `/orgs/${orgId}/invites/${invite.id}` });
+                  remove.mutate({ method: "DELETE", path: `/orgs/${orgId}/invites/${invite.id}`, message: "Invite canceled" });
                 }}
               >
                 Cancel

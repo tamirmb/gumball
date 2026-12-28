@@ -69,13 +69,14 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   expect(await run("sync")).toContain("Uploaded 1 hourly totals");
   expect(await run("sync")).toContain("Already up to date");
   await page.getByRole("link", { name: "Go to my usage" }).click();
-  await expect(page.getByText("1,234 tokens in 1 responses")).toBeVisible();
-  await expect(page.getByRole("cell", { name: "claude-opus-5-5" })).toBeVisible();
+  const totals = page.locator(".tiles");
+  await expect(totals).toContainText("1,234Responses1Active days1");
+  await expect(page.getByRole("cell", { name: "Opus 5.5" })).toBeVisible();
 
   writeTranscript(234, 766);
   await run("sync");
   await page.reload();
-  await expect(page.getByText("3,000 tokens in 2 responses")).toBeVisible();
+  await expect(totals).toContainText("3,000Responses2");
 
   expect(await run("install-hook")).toContain("Automatic sync is on");
   expect(await run("status")).toContain("has not finished a sync yet");
@@ -83,7 +84,7 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await runInstalledHook("Stop");
   await expect.poll(() => run("status")).toContain("on (hook), last ran at");
   await page.reload();
-  await expect(page.getByText("5,000 tokens in 3 responses")).toBeVisible();
+  await expect(totals).toContainText("5,000Responses3");
   // Too soon after the last one, so only the end of the session syncs again.
   writeTranscript(234, 766, 1000, 2000);
   await runInstalledHook("Stop");
@@ -93,12 +94,12 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   expect(await run("uninstall-hook")).toContain("The hook is off");
   expect(await run("status")).toContain("Automatic:  off");
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Unlink" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Unlink" }).click();
   await expect(page.getByText("Unlinked")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("No linked devices.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("heading", { name: "Link this computer" })).toBeVisible();
   await expect(run("status")).rejects.toThrow("no longer recognizes this device");
   expect(await run("logout")).toContain("no longer linked");
   // A local test server must not affect a later login to a real one.
@@ -113,9 +114,9 @@ test("someone downloads their data and deletes their account", async ({ page }) 
   await page.getByRole("link", { name: "Download my data" }).click();
   expect(readFileSync(await (await download).path(), "utf8")).toContain("morgan@example.com");
   await expect(page.getByRole("button", { name: "Delete my account" })).toBeDisabled();
-  await page.getByLabel("Your email address").fill("morgan@example.com");
+  await page.getByLabel("Type morgan@example.com to confirm").fill("morgan@example.com");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to tokencount" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("a made-up code is refused", async ({ page }) => {

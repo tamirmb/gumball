@@ -1,0 +1,117 @@
+/* Second look for tokencount. Load after theme.css: it changes the look, not the structure.
+   Every corner is square. Only the tokens themselves are round.
+   Idea: anything you can press has a solid edge under it, like a token, and sinks when pressed. */
+:root {
+  --paper: light-dark(#efeaff, #17102a);
+  --panel: light-dark(#ffffff, #231a3b);
+  --surface: light-dark(#f6f3ff, #2d2349);
+  --ink: light-dark(#1f1633, #f4efff);
+  --muted: light-dark(#5e5474, #bcb0d8);
+  --line: light-dark(#d9d0f0, #43366a);
+  --edge: light-dark(#1f1633, #9d8bcf);
+  --shadow: light-dark(#1f1633, #5b46a0);
+  --gold: #ffc52e;
+  --on-gold: #1f1633;
+  --lilac: light-dark(#c9b8ff, #4c3a86);
+  --link: light-dark(#5a2ee0, #b49cff);
+  --on-link: light-dark(#ffffff, #1f1633);
+  --banner: light-dark(#b7a1ff, #3b2a78);
+  --on-banner: light-dark(#1f1633, #f4efff);
+  --danger: light-dark(#c01f3a, #ff93a0);
+  --tint: light-dark(#fff1c4, #463818);
+  --ok: light-dark(#a9ebcf, #16443a);
+  --warn: light-dark(#ffd98a, #51390f);
+  --bad: light-dark(#ffc2c9, #561f30);
+  --series: light-dark(#6a35f0, #9474f5);
+  --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --lift: 0 5px 0 var(--shadow);
+}
+
+/* ---------- type: wide, heavy and in sentence case ---------- */
+body { font-size: 16px; }
+h1, h2, h3, .brand { font-stretch: 118%; text-transform: none; }
+h1 { font-weight: 800; letter-spacing: -.035em; }
+h2 { font-weight: 800; letter-spacing: -.025em; }
+h3 { font-weight: 700; letter-spacing: -.015em; }
+.brand { font-size: 1.15rem; font-weight: 800; letter-spacing: -.03em; text-transform: none; }
+code, .term pre { font-family: var(--mono); font-size: .9em; }
+.code-input { font-family: var(--mono); }
+
+/* ---------- things you press ---------- */
+.btn { box-shadow: 0 3px 0 var(--shadow); }
+.btn:hover, .btn.is-hover { border-color: var(--edge); background: var(--surface); color: var(--ink); }
+.btn:active, .btn.is-active { background: var(--surface); transform: translateY(3px); box-shadow: none; }
+.btn.primary { background: var(--gold); color: var(--on-gold); box-shadow: var(--lift); }
+.btn.primary:hover, .btn.primary.is-hover { transform: translateY(2px); box-shadow: 0 3px 0 var(--shadow); }
+.btn.primary:active, .btn.primary.is-active { transform: translateY(5px); box-shadow: none; }
+.btn.danger { box-shadow: 0 3px 0 var(--danger); }
+.btn.danger:hover, .btn.danger.is-hover { background: var(--bad); border-color: var(--danger); color: var(--ink); }
+.btn.danger.solid { background: var(--danger); color: var(--panel); border-color: var(--edge); box-shadow: 0 3px 0 var(--shadow); }
+.table .btn { box-shadow: none; }
+.table .btn:active { transform: none; }
+.btn:disabled, .btn.primary:disabled, .btn.danger.solid:disabled { box-shadow: none; transform: none; }
+
+.seg { flex-wrap: wrap; gap: 2px; padding: 3px; border: var(--rule); background: var(--panel); }
+.toolbar > .seg { justify-self: start; }
+.seg button { min-height: 40px; margin: 0; border: 0; background: none; font-size: 14px; }
+.seg button:hover { color: var(--ink); background: var(--surface); }
+.seg button[aria-pressed="true"] { background: var(--lilac); color: var(--ink); font-weight: 700; }
+.tabs { gap: 6px; }
+.tabs button:hover { color: var(--ink); background: var(--panel); }
+.tabs button[aria-current="page"] { background: var(--lilac); color: var(--ink); border-color: var(--edge); }
+
+/* ---------- fields ---------- */
+.input:focus, .select:focus, .input.is-focus { box-shadow: 0 3px 0 var(--link); }
+.code-input { box-shadow: none; background: var(--surface); }
+.options { overflow: hidden; background: var(--panel); }
+
+/* ---------- navigation ---------- */
+.app .topbar { margin-top: var(--s4); padding: 10px var(--s4); border: var(--rule); background: var(--panel); box-shadow: var(--lift); }
+.topbar nav { gap: var(--s1); }
+.navlink { padding: 0 var(--s3); font-size: 15px; }
+.navlink:hover { color: var(--ink); background: var(--surface); }
+.navlink[aria-current="page"] { color: var(--ink); background: var(--lilac); text-decoration: none; }
+
+/* ---------- containers: white cards on a violet page ---------- */
+.copyline { overflow: hidden; }
+.copyline .btn { box-shadow: none; }
+.empty { border: var(--rule); background: var(--panel); }
+.note { background: var(--panel); }
+.dialog { box-shadow: 0 8px 0 var(--shadow); }
+.sec { padding: var(--s5); border: var(--rule); background: var(--panel); }
+.sec > h2 { padding: 0; border: 0; }
+.zone { background: var(--panel); }
+.tag { padding: 1px 10px; }
+:is(td, h2, h3) > .tag { margin-left: 4px; }
+td > .tag:not(.you):first-child { margin-left: 0; }
+.tag.you { background: var(--gold); border-color: var(--on-gold); color: var(--on-gold); }
+.term { background: #1f1633; color: #e6defa; }
+.term i { color: #ffc52e; } .term b { color: #ffd98a; }
+.device + .device { margin-top: var(--s3); }
+
+/* ---------- data ---------- */
+.app-in figure { padding: var(--s5); border: var(--rule); background: var(--panel); }
+.app-in .stack-3 .stack-3 > * + * { margin-top: var(--s5); }
+.app-in .two { gap: var(--s5); }
+.table { font-size: 15px; font-variant-numeric: tabular-nums; }
+.table th { color: var(--muted); }
+.scroll:has(> .table) { border: var(--rule); background: var(--panel); }
+:is(.sec, details) .scroll:has(> .table) { border: 0; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table :is(th, td):first-child { padding-left: var(--s4); } .table :is(th, td):last-child { padding-right: var(--s4); }
+.sec .table :is(th, td):first-child { padding-left: var(--s2); } .sec .table :is(th, td):last-child { padding-right: var(--s2); }
+.tiles { overflow: hidden; }
+.tiles dd.v { font-stretch: 112%; font-weight: 800; letter-spacing: -.035em; }
+.bar { height: 14px; }
+.strip
+.chart .cols button:hover, .chart .cols button:focus-visible { background: var(--line); }
+.tip { box-shadow: 0 3px 0 var(--shadow); }
+
+@container (max-width: 44rem) {
+  .sec, .app-in figure { padding: var(--s4); }
+  .topbar .navlink { padding: 0 10px; }
+  .sticky :is(th, td):first-child { background: var(--panel); }
+  .rows tbody tr:last-child, .board tbody tr:last-child { border-bottom: 0; }
+  .board tr { padding-inline: var(--s3); }
+}

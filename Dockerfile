@@ -11,6 +11,8 @@ FROM base AS build
 RUN pnpm install --frozen-lockfile
 COPY packages packages
 COPY apps/web apps/web
+# The site takes its styles from here.
+COPY design design
 RUN pnpm --filter @tokencount/web build
 # Served by the site itself, so people can install the collector without a package registry.
 RUN pnpm --filter @tokencount/collector build \

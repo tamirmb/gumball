@@ -1,0 +1,139 @@
+/* Fourth look for tokencount. Load after theme.css and navy.css: the navy look, turned up.
+   Heavy outlines, black-weight type, and a hard shadow under everything that stands on its own.
+   Light things cast navy shadows. Navy things cast blue ones, so the two never melt together. */
+:root {
+  --paper: light-dark(#f1eee4, #0a1129);
+  --panel: light-dark(#fffdf7, #15224a);
+  --surface: light-dark(#e6e2d5, #1d2c5c);
+  --muted: light-dark(#4b5678, #b7c1dc);
+  --line: light-dark(#a9b3cc, #5a6a9f);
+  --edge: light-dark(#14244d, #f3f1ea);
+  --shadow: light-dark(#14244d, #5069ad);
+  --shade: light-dark(#8399d8, #5069ad);
+  --tint: light-dark(#c3cfef, #2f4583);
+  --ok: light-dark(#b5e3bf, #1d4f3c);
+  --warn: light-dark(#ffd76a, #5c4512);
+  --bad: light-dark(#ffb9ad, #6b2a2c);
+  --rule: 4px solid var(--edge);
+  --lift: 8px 8px 0 var(--shadow);
+}
+
+/* ---------- type: as heavy as it goes ---------- */
+h1 { font-size: clamp(3rem, 9cqi, 5.5rem); font-weight: 900; letter-spacing: -.055em; line-height: .92; overflow-wrap: anywhere; }
+h1, h2, .brand, .tiles dd.v { word-spacing: .1em; }
+h2 { font-size: 1.6rem; font-weight: 900; letter-spacing: -.035em; }
+h3 { font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; }
+.brand { font-size: 1.35rem; font-weight: 900; letter-spacing: -.045em; }
+a, .linkish, summary { font-weight: 700; text-decoration-thickness: 2px; }
+svg[stroke="currentColor"] { stroke-width: 2.7; }
+:focus-visible, .btn.is-focus { outline: 4px solid var(--shade); outline-offset: 2px; }
+
+/* ---------- controls: pressing pushes them flat ---------- */
+.btn { min-height: 48px; font-size: 15px; font-weight: 800; box-shadow: 5px 5px 0 var(--shadow); }
+.btn.sm { min-height: 38px; border-width: 3px; font-size: 14px; box-shadow: 3px 3px 0 var(--shadow); }
+.btn.primary, .btn.danger.solid { box-shadow: 5px 5px 0 var(--shade); }
+.btn:hover, .btn.is-hover { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--shadow); }
+.btn.primary:hover, .btn.primary.is-hover { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--shade); border-color: var(--edge); }
+.btn.sm:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
+.btn:active, .btn.is-active, .btn.primary:active, .btn.primary.is-active { transform: translate(5px, 5px); box-shadow: none; }
+.btn.sm:active { transform: translate(3px, 3px); box-shadow: none; }
+.btn.danger:not(.solid, :disabled) { box-shadow: 3px 3px 0 var(--danger); }
+.btn.danger.solid { border-color: var(--edge); }
+.btn:disabled, .btn.primary:disabled, .btn.danger.solid:disabled, .btn.danger:disabled { box-shadow: none; transform: none; }
+.field { font-weight: 800; }
+.input, .select { min-height: 48px; }
+.input:focus, .select:focus, .input.is-focus { border-color: var(--edge); background-color: var(--tint); box-shadow: 5px 5px 0 var(--shadow); }
+.input[aria-invalid="true"] { box-shadow: 5px 5px 0 var(--danger); }
+.select { font-weight: 700; }
+.code-input { height: 84px; font-weight: 500; box-shadow: var(--lift); }
+.check { font-weight: 600; }
+.check input { width: 26px; height: 26px; }
+.check input[type="checkbox"]:checked { background: var(--ink); }
+.check input[type="radio"] { width: 20px; height: 20px; border-width: 3px; }
+.check input[type="radio"]:checked::after { width: 8px; height: 8px; background: var(--ink); }
+.options { background: var(--panel); }
+.options .check + .check { border-top: var(--rule); }
+.options .check:hover { background: var(--tint); }
+.seg, #picker { padding: 0 0 4px 4px; filter: drop-shadow(5px 5px 0 var(--shade)); }
+.seg button, #picker button { min-height: 48px; margin: 0 0 -4px -4px; font-weight: 800; }
+.tabs { padding-left: 4px; }
+.tabs :is(a, button) { min-height: 48px; margin-left: -4px; border: var(--rule); border-bottom: 0; background: var(--panel); font-weight: 800; }
+.navlink { font-weight: 700; }
+.navlink[aria-current="page"] { font-weight: 900; text-decoration-thickness: 4px; }
+
+/* ---------- containers: slabs with a title bar ---------- */
+.app-in > .topbar { margin-inline: calc(var(--s6) * -1); padding: 18px var(--s6); }
+.sec { padding: 0 var(--s5) var(--s5); border: var(--rule); background: var(--panel); box-shadow: 8px 8px 0 var(--shade); }
+.sec > h2 { margin: 0 calc(var(--s5) * -1) var(--s5); padding: 12px var(--s5) 14px; background: var(--ink); color: var(--paper); }
+.sec > h2 + * { margin-top: 0; }
+.sec > h2 .tag { color: var(--ink); vertical-align: 3px; }
+.app-in figure { padding: var(--s5); border: var(--rule); background: var(--panel); box-shadow: var(--lift); }
+.two { gap: var(--s6); }
+.panel, .empty, .note { background: var(--panel); }
+.note { border-width: 4px; font-weight: 600; }
+.empty { border: var(--rule); box-shadow: var(--lift); }
+.zone { border: 4px solid var(--danger); background: var(--panel); box-shadow: 8px 8px 0 var(--danger); }
+.dialog { box-shadow: 12px 12px 0 var(--shade); }
+.toast { border-color: var(--edge); box-shadow: 5px 5px 0 var(--shade); font-weight: 800; }
+.term { border: var(--rule); box-shadow: 8px 8px 0 var(--shade); }
+.term .btn { box-shadow: none; }
+.term .btn:hover { transform: none; }
+.copyline .btn { border-width: 0 0 0 4px; box-shadow: none; transform: none; }
+.device { padding: var(--s5) 0; border-bottom: var(--rule); }
+.device:last-child { padding-bottom: 0; border: 0; }
+.tag { border-width: 2px; font-weight: 800; }
+
+/* ---------- ink and paper trade places: also the app's own bar ---------- */
+.app-in > .topbar {
+  --ink: var(--turned-ink); --paper: var(--turned-paper); --panel: var(--turned-paper); --edge: var(--turned-ink); --link: var(--turned-ink);
+  --rule: 4px solid var(--turned-ink); --tint: light-dark(#2c4285, #c3cfef);
+  background: var(--turned-paper); color: var(--turned-ink); }
+:root { --turned-ink: light-dark(#fffdf7, #14244d); --turned-paper: light-dark(#14244d, #f3f1ea); }
+.table tr.me, .table tbody tr.me:hover, .turned, .tiles > div:first-child, .app-in > .topbar { --shadow: var(--shade); --shade: light-dark(#8399d8, #5069ad); }
+.table tr.me, .table tbody tr.me:hover { --rule: 4px solid var(--turned-ink); }
+
+/* ---------- data ---------- */
+.app-in :not(.sec) > .scroll, .kit #demo-board .scroll { border: var(--rule); background: var(--panel); box-shadow: var(--lift); }
+.table { font-size: 16px; }
+.table th { padding-block: 12px; background: var(--tint); color: var(--ink); font-size: 14px; font-weight: 800; }
+.table td { padding-block: 12px; border-bottom: 2px solid var(--edge); }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table :is(th, td):first-child { padding-left: var(--s3); } .table :is(th, td):last-child { padding-right: var(--s3); }
+.table tbody tr:hover { background: var(--surface); }
+.table .r { font-size: 15px; } .table th.r { font-size: 14px; }
+.tiles { gap: 4px; box-shadow: 8px 8px 0 var(--shade); }
+.app-in .stack-2 > :is(.tiles, .scroll, .tiles + *, .scroll + *) { margin-top: 28px; }
+.tiles dt { font-size: 15px; font-weight: 800; }
+.tiles dd.v { margin: 18px 0 6px; font-size: clamp(1.75rem, 4.7cqi, 3.2rem); font-weight: 900; line-height: 1; letter-spacing: -.055em; }
+.bar { height: 12px; }
+.bar > span { background-size: 12px 12px; }
+.bars li > div { font-weight: 700; }
+.strip { height: 44px; }
+.swatch { width: 16px; height: 16px; border-width: 2px; vertical-align: -2px; }
+.chart .cols span:not(.hidden) { background-position: left bottom; background-size: 12px 12px; }
+.chart { color: var(--ink); }
+.tip { box-shadow: 5px 5px 0 var(--shadow); }
+
+@container (min-width: 44rem) {
+  .board .me td:nth-child(2) { white-space: nowrap; }
+}
+@container (min-width: 56rem) {
+  /* Slabs carry their own titles, so headings leave the margin again. */
+  .app-in .sec:not(:has(.scroll)) { display: block; }
+  .app-in .sec:not(:has(.scroll)) > h2 + * { margin-top: 0; }
+}
+@container (max-width: 44rem) {
+  :is(.table, .table tr) { --row: 2px solid var(--edge); }
+  .app-in > .topbar { margin-inline: calc(var(--s4) * -1); padding-inline: var(--s4); }
+  .sec { padding: 0 var(--s4) var(--s4); }
+  .sec > h2 { margin-inline: calc(var(--s4) * -1); padding-inline: var(--s4); }
+  .app-in figure { padding: var(--s4); }
+  .tabs :is(a, button) { padding: 0 5px; letter-spacing: -.02em; }
+  .chart .cols span:not(.hidden) { background-size: 6px 6px; }
+  .tiles > div { padding: 14px 12px 16px; }
+  :is(.rows, .board) tbody tr { border-bottom: var(--row); }
+  :is(.rows, .board) tbody tr:last-child { border-bottom: 0; }
+  .rows td, .board td { border: 0; }
+  .sticky td:first-child { background: var(--panel); } .sticky th:first-child { background: var(--tint); }
+  .sticky tr.me td:first-child { background: var(--paper); }
+}

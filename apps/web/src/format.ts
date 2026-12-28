@@ -28,3 +28,14 @@ export const formatUsage = (usage: UsageTotals, metric: Metric) =>
 
 export const formatTick = (value: number, metric: Metric) =>
   metric === "tokens" ? formatTokens(value) : value >= 10_000 ? compactDollars.format(value) : dollars.format(value).replace(/\.00$/, "");
+
+/** Turns "claude-opus-5-6" into "Opus 5.6". Anything unfamiliar, such as a gateway's own name, stays as it is. */
+export function formatModel(model: string): string {
+  const match = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?( \(\w+\))?$/.exec(model);
+  if (!match) return model;
+  const [, family, major, minor, speed = ""] = match;
+  return `${family![0]!.toUpperCase()}${family!.slice(1)} ${major}${minor ? `.${minor}` : ""}${speed}`;
+}
+
+const APP_NAMES: Record<string, string> = { cli: "Terminal", "claude-vscode": "VS Code", "claude-desktop": "Desktop app" };
+export const formatApp = (app: string) => APP_NAMES[app] ?? app;

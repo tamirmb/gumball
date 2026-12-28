@@ -1,34 +1,28 @@
 import type { GroupSummary, OrgDetails } from "@tokencount/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Button, ErrorMessage, NameForm, Section, Select, TextInput } from "./components.js";
+import { Button, Checkbox, DangerZone, ErrorMessage, NameForm, Section, Select, TypeToConfirm } from "./components.js";
+import { useFeedback } from "./feedback.js";
 import { describeError, useChange } from "./queries.js";
 import { listBelow } from "./Subgroups.js";
 
 export function NicknameSettings({ org }: { org: OrgDetails }) {
   const change = useChange();
   const save = (nickname: string | null) =>
-    change.mutate({ method: "PUT", path: `/orgs/${org.id}/nickname`, body: { nickname } });
+    change.mutate({ method: "PUT", path: `/orgs/${org.id}/nickname`, body: { nickname }, message: "Saved" });
   return (
     <Section title="Your nickname">
-      <p className="text-sm">
+      <p className="prose">
         Members see it on leaderboards instead of your name. People who manage the group still see your name too.
       </p>
-      <div className="flex flex-wrap gap-3">
-        <NameForm
-          key={org.myNickname}
-          label="Nickname"
-          action="Save"
-          initialValue={org.myNickname ?? ""}
-          disabled={change.isPending}
-          onSubmit={save}
-        />
-        {org.myNickname && (
-          <Button disabled={change.isPending} onClick={() => save(null)}>
-            Use my name
-          </Button>
-        )}
-      </div>
+      <NameForm
+        key={org.myNickname}
+        label="Nickname"
+        action="Save"
+        initialValue={org.myNickname ?? ""}
+        disabled={change.isPending}
+        onSubmit={save}
+      />
+      {org.myNickname && <Button isSmall disabled={change.isPending} onClick={() => save(null)}>Use my name</Button>}
       {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
     </Section>
   );
@@ -36,7 +30,7 @@ export function NicknameSettings({ org }: { org: OrgDetails }) {
 
 export function TopLevelSettings({ org }: { org: OrgDetails }) {
   const change = useChange();
-  const update = (body: unknown) => change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body });
+  const update = (body: unknown) => change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body, message: "Saved" });
   return (
     <Section title="Settings">
       <NameForm
@@ -47,27 +41,25 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
         disabled={change.isPending}
         onSubmit={(name) => update({ name })}
       />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <div>
+        <Checkbox
           checked={org.allowedDomain !== null}
           disabled={change.isPending}
           onChange={(event) => update({ allowDomainJoin: event.target.checked })}
-        />
-        {org.allowedDomain
-          ? `Anyone with a ${org.allowedDomain} Google account can join without an invite`
-          : "Let anyone in my Google Workspace domain join without an invite"}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        >
+          {org.allowedDomain
+            ? `Anyone with a ${org.allowedDomain} Google account can join without an invite`
+            : "Let anyone in my Google Workspace domain join without an invite"}
+        </Checkbox>
+        <Checkbox
           checked={org.showsIndividuals}
           disabled={change.isPending}
           onChange={(event) => update({ showsIndividuals: event.target.checked })}
-        />
-        Members can see each person's usage
-      </label>
-      <label className="flex flex-wrap items-center gap-2 text-sm">
+        >
+          Members can see each person's usage
+        </Checkbox>
+      </div>
+      <label className="field" style={{ maxWidth: "28rem" }}>
         Timezone for days, weeks and months
         <Select value={org.timezone} disabled={change.isPending} onChange={(event) => update({ timezone: event.target.value })}>
           {[...new Set([org.timezone, "UTC", ...Intl.supportedValuesOf("timeZone")])].map((timezone) => (
@@ -82,112 +74,85 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
 
 export function DeleteTopLevelGroup({ org }: { org: OrgDetails }) {
   const navigate = useNavigate();
-  const change = useChange(() => navigate({ to: "/" }));
-  const [typed, setTyped] = useState("");
+  const change = useChange(() => navigate({ to: "/groups" }));
   return (
-    <Section title="Delete group">
-      <p className="text-sm">
+    <DangerZone title="Delete group">
+      <p className="prose">
         This deletes {org.name} and all of its subgroups for everyone in it, and cannot be undone. People keep their
         accounts and their own usage.
       </p>
-      <form
-        className="flex flex-wrap gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change.mutate({ method: "DELETE", path: `/orgs/${org.id}`, body: { name: typed } });
-        }}
-      >
-        <TextInput
-          aria-label="Name of the group to delete"
-          placeholder={`Type ${org.name} to confirm`}
-          size={36}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-        <Button type="submit" disabled={change.isPending || typed !== org.name}>
-          Delete {org.name}
-        </Button>
-      </form>
+      <TypeToConfirm
+        target={org.name}
+        action={`Delete ${org.name}`}
+        disabled={change.isPending}
+        onConfirm={() => change.mutate({ method: "DELETE", path: `/orgs/${org.id}`, body: { name: org.name } })}
+      />
       {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
-    </Section>
+    </DangerZone>
   );
 }
 
 export function SubgroupSettings({ org, group }: { org: OrgDetails; group: GroupSummary }) {
   const path = `/orgs/${org.id}/groups/${group.id}`;
   const change = useChange();
+  const { ask } = useFeedback();
   const navigate = useNavigate();
   const remove = useChange(() => navigate({ to: "/groups/$orgId", params: { orgId: org.id } }));
   const root = org.groups.find(({ parentId }) => parentId === null)!;
   const parent = org.groups.find(({ id }) => id === group.parentId)!;
   const below = new Set(listBelow(org.groups, group.id).map((entry) => entry.group.id));
-  const update = (body: unknown) => change.mutate({ method: "PATCH", path, body });
+  const update = (body: unknown) => change.mutate({ method: "PATCH", path, body, message: "Saved" });
+  const removeGroup = async () => {
+    const isConfirmed = await ask({
+      title: `Delete ${group.name}?`,
+      body: `People stay in ${org.name}.`,
+      action: "Delete",
+      isDanger: true,
+    });
+    if (isConfirmed) remove.mutate({ method: "DELETE", path });
+  };
   return (
-    <Section title="Settings">
-      <NameForm
-        key={group.name}
-        label="Group name"
-        action="Rename"
-        initialValue={group.name}
-        disabled={change.isPending}
-        onSubmit={(name) => update({ name })}
-      />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+    <>
+      <Section title="Settings">
+        <NameForm
+          key={group.name}
+          label="Group name"
+          action="Rename"
+          initialValue={group.name}
+          disabled={change.isPending}
+          onSubmit={(name) => update({ name })}
+        />
+        <Checkbox
           checked={group.allowSelfJoin}
           disabled={change.isPending}
           onChange={(event) => update({ allowSelfJoin: event.target.checked })}
-        />
-        Anyone in {org.name} can join this subgroup
-      </label>
-      {root.canManage && (
-        <label className="flex flex-wrap items-center gap-2 text-sm">
-          Inside
-          <Select value={parent.id} disabled={change.isPending} onChange={(event) => update({ parentId: event.target.value })}>
-            <option value={root.id}>{org.name}</option>
-            {listBelow(org.groups, root.id)
-              .filter((entry) => entry.group.id !== group.id && !below.has(entry.group.id))
-              .map((entry) => (
-                <option key={entry.group.id} value={entry.group.id}>
-                  {"\u00a0\u00a0".repeat(entry.depth + 1) + entry.group.name}
-                </option>
-              ))}
-          </Select>
-        </label>
-      )}
-      {parent.canManage && (
-        <Button
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(`Delete ${group.name}? People stay in ${org.name}.`)) remove.mutate({ method: "DELETE", path });
-          }}
         >
-          Delete subgroup
-        </Button>
+          Anyone in {org.name} can join this subgroup
+        </Checkbox>
+        {root.canManage && (
+          <label className="field" style={{ maxWidth: "28rem" }}>
+            Inside
+            <Select value={parent.id} disabled={change.isPending} onChange={(event) => update({ parentId: event.target.value })}>
+              <option value={root.id}>{org.name}</option>
+              {listBelow(org.groups, root.id)
+                .filter((entry) => entry.group.id !== group.id && !below.has(entry.group.id))
+                .map((entry) => (
+                  <option key={entry.group.id} value={entry.group.id}>
+                    {"\u00a0\u00a0".repeat(entry.depth + 1) + entry.group.name}
+                  </option>
+                ))}
+            </Select>
+          </label>
+        )}
+        {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
+      </Section>
+      {parent.canManage && (
+        <DangerZone title="Delete subgroup">
+          <p>People stay in {org.name}.</p>
+          <Button variant="danger" disabled={remove.isPending} onClick={removeGroup}>Delete {group.name}</Button>
+          {remove.isError && <ErrorMessage>{describeError(remove.error)}</ErrorMessage>}
+        </DangerZone>
       )}
-      {remove.isError && <ErrorMessage>{describeError(remove.error)}</ErrorMessage>}
-      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
-    </Section>
-  );
-}
-
-export function LeaveGroup({ orgId, name, userId }: { orgId: string; name: string; userId: string }) {
-  const navigate = useNavigate();
-  const change = useChange(() => navigate({ to: "/" }));
-  return (
-    <>
-      <Button
-        disabled={change.isPending}
-        onClick={() => {
-          if (window.confirm(`Leave ${name}? It will no longer see any of your usage.`)) {
-            change.mutate({ method: "DELETE", path: `/orgs/${orgId}/members/${userId}` });
-          }
-        }}
-      >
-        Leave {name}
-      </Button>
-      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
     </>
   );
 }

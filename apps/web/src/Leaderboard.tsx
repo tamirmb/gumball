@@ -1,59 +1,78 @@
 import type { GroupUsage, UsageTotals } from "@tokencount/shared";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Token } from "./artwork.js";
 import { Bar } from "./charts.js";
-import { Table } from "./components.js";
-import { formatCost, formatCount, formatTokens, formatUsage, valueOf } from "./format.js";
-import type { GroupView, Metric, Ranking } from "./groupView.js";
+import { Empty, HiddenTag, Table, Tag } from "./components.js";
+import { formatCost, formatCount, formatTokens } from "./format.js";
+import type { GroupView, Ranking } from "./groupView.js";
 
 interface Entry {
   key: string;
   /** People outside every subgroup are listed last, because they are not a group. */
   isUnranked?: boolean;
+  isMe?: boolean;
   name: ReactNode;
   usage: UsageTotals | null;
   details: ReactNode[];
 }
 
-function rankEntries(entries: Entry[], metric: Metric): (Entry & { rank: number | null })[] {
-  const valueIn = ({ usage }: Entry) => (usage ? valueOf(usage, metric) : -1);
+/** Ranks by cost. Tokens decide between equal costs, such as usage without a known price. */
+function rankEntries(entries: Entry[]): (Entry & { rank: number | null })[] {
+  const compare = (left: Entry, right: Entry) =>
+    (right.usage?.cost ?? -1) - (left.usage?.cost ?? -1) || (right.usage?.tokens ?? 0) - (left.usage?.tokens ?? 0);
   const sorted = [...entries].sort(
-    (left, right) =>
-      Number(left.isUnranked ?? false) - Number(right.isUnranked ?? false) ||
-      valueIn(right) - valueIn(left) || (right.usage?.tokens ?? 0) - (left.usage?.tokens ?? 0),
+    (left, right) => Number(left.isUnranked ?? false) - Number(right.isUnranked ?? false) || compare(left, right),
   );
-  // Equal values share a rank.
+  // People with the same cost and tokens share a rank.
   return sorted.map((entry) => ({
     ...entry,
-    rank: entry.usage && !entry.isUnranked ? sorted.findIndex((other) => valueIn(other) === valueIn(entry)) + 1 : null,
+    rank: entry.usage && !entry.isUnranked ? sorted.findIndex((other) => compare(other, entry) === 0) + 1 : null,
   }));
+}
+
+/** The first three places get a token. */
+function RankMark({ rank }: { rank: number }) {
+  return rank === 1 || rank === 2 || rank === 3 ? <Token rank={rank} /> : <span className="num" style={{ paddingLeft: 7 }}>{rank}</span>;
 }
 
 export function Leaderboard({
   orgId,
+  groupId,
   usage,
-  metric,
   ranking,
   view,
 }: {
   orgId: string;
+  /** Left out for the top-level group. */
+  groupId?: string;
   usage: GroupUsage;
-  metric: Metric;
   ranking: Ranking;
   view: GroupView;
 }) {
   const isByPeople = ranking === "people";
   if (isByPeople && usage.areIndividualsHidden) {
-    return <p className="text-sm">Only managers can see each person's usage here. The overview shows the group as a whole.</p>;
+    const overview = { ...view, tab: "overview" } as const;
+    return (
+      <Empty icon="hidden" title="Only managers can see each person's usage here">
+        <p>The overview shows the group as a whole.</p>
+        {groupId ? (
+          <Link className="btn" to="/groups/$orgId/$groupId" params={{ orgId, groupId }} search={overview}>Open the overview</Link>
+        ) : (
+          <Link className="btn" to="/groups/$orgId" params={{ orgId }} search={overview}>Open the overview</Link>
+        )}
+      </Empty>
+    );
   }
   const entries: Entry[] = isByPeople
     ? usage.people.map((person, index) => ({
         key: String(index),
+        isMe: person.isMe,
         name: (
-          <span className={person.isMe ? "font-semibold" : ""}>
+          <span>
             {person.name}
-            {person.nickname && ` (${person.nickname})`}
-            {person.isMe && " (you)"}
+            {person.nickname && <span className="muted"> ({person.nickname})</span>}
+            {person.isMe && <> <Tag kind="you">You</Tag></>}
           </span>
         ),
         usage: person.usage,
@@ -63,7 +82,7 @@ export function Leaderboard({
         key: group.id ?? "none",
         isUnranked: group.id === null,
         name: group.id ? (
-          <Link className="underline" to="/groups/$orgId/$groupId" params={{ orgId, groupId: group.id }} search={view}>
+          <Link to="/groups/$orgId/$groupId" params={{ orgId, groupId: group.id }} search={view}>
             {group.name}
           </Link>
         ) : (
@@ -77,30 +96,34 @@ export function Leaderboard({
         ],
       }));
   if (entries.length === 0) {
-    return <p className="text-sm">{isByPeople ? "No shared usage in this period." : "This group has no subgroups."}</p>;
+    return isByPeople ? (
+      <Empty title="No shared usage in this period"><p>Try a longer period, or clear the model and app filters.</p></Empty>
+    ) : (
+      <Empty title="This group has no subgroups"><p>Rank people instead.</p></Empty>
+    );
   }
-  const highest = Math.max(...entries.map((entry) => (entry.usage ? valueOf(entry.usage, metric) : 0)));
-  const other: Metric = metric === "cost" ? "tokens" : "cost";
-  const titles = { cost: "Cost", tokens: "Tokens" };
+  const highest = Math.max(...entries.map((entry) => entry.usage?.cost ?? 0));
   return (
     <>
       <Table
-        headers={["Rank", "Name", titles[metric], "", titles[other], isByPeople ? "Active days" : "Active people", "Sessions", "Responses"]}
+        kind="board"
+        headers={["Rank", "Name", "Cost", "", "Tokens", isByPeople ? "Active days" : "Active people", "Sessions", "Responses"]}
         textColumns={4}
-        rows={rankEntries(entries, metric).map((entry) => ({
+        rows={rankEntries(entries).map((entry) => ({
           key: entry.key,
+          isMe: entry.isMe,
           cells: [
-            entry.rank ?? "",
+            entry.rank && <RankMark rank={entry.rank} />,
             entry.name,
-            <span className="font-semibold tabular-nums">{entry.usage ? formatUsage(entry.usage, metric) : "Hidden"}</span>,
-            <Bar share={entry.usage && highest > 0 ? valueOf(entry.usage, metric) / highest : 0} />,
-            entry.usage ? (other === "cost" ? formatCost(entry.usage) : formatTokens(entry.usage.tokens)) : "Hidden",
+            entry.usage ? <b className="num">{formatCost(entry.usage)}</b> : <HiddenTag />,
+            <Bar share={entry.usage && highest > 0 ? entry.usage.cost / highest : 0} isHidden={!entry.usage} />,
+            entry.usage ? formatTokens(entry.usage.tokens) : "Hidden",
             ...entry.details,
           ],
         }))}
       />
       {!isByPeople && (
-        <p className="text-sm">
+        <p className="small muted">
           Someone in two subgroups counts toward both.
           {entries.some((entry) => !entry.usage) && " Totals are hidden where fewer than 3 people were active."}
         </p>

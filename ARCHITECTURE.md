@@ -25,7 +25,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Tailwind, Playwright. Components and charts are hand-written for now; shadcn/ui can come in when dialogs or richer controls are needed.
+- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, then `brutal.css`), and `design/brutal.html` shows every part.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
@@ -34,6 +34,7 @@ packages/shared      upload schema, metric definitions
 packages/collector   CLI: parsing, local state, sync
 apps/server          API, auth, permissions, prices, queries, jobs, migrations
 apps/web             React site
+design/              design system: the site's styles and a sample app
 deploy/              Compose file, Caddyfile, Litestream config
 ```
 
@@ -211,6 +212,7 @@ Anyone can set a nickname that members see on leaderboards instead of their name
 - Sign-in, invite acceptance, device approval
 - Group, the same page at every level: leaderboard, overview, people and invites, settings
 - My usage: totals and linked devices
+- My groups: every group you are in or can join, and creating a new one
 - CSV export for managers: one line per person, day, model and app
 - Account: data export and deletion
 

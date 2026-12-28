@@ -1,5 +1,6 @@
 import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember } from "@tokencount/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFeedback } from "./feedback.js";
 import { request, RequestError, type BrowserSession } from "./api.js";
 
 export const useSession = () =>
@@ -40,6 +41,8 @@ export interface Change {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
+  /** Shown for a moment once the change is saved, when the page itself does not make that clear. */
+  message?: string;
 }
 
 /**
@@ -49,9 +52,13 @@ export interface Change {
  */
 export function useChange<Result = void>(leavePage?: () => Promise<void>) {
   const queryClient = useQueryClient();
+  const { toast } = useFeedback();
   return useMutation({
     mutationFn: ({ method, path, body }: Change) => request<Result>(method, `/api/v1${path}`, body),
-    onSuccess: leavePage,
+    onSuccess: async (_result, { message }) => {
+      if (message) toast(message);
+      await leavePage?.();
+    },
     onSettled: () => queryClient.invalidateQueries(),
   });
 }

@@ -1,7 +1,9 @@
 import type { GroupSummary, OrgDetails, Period } from "@tokencount/shared";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { Button, ErrorMessage, Select, TextInput } from "./components.js";
+import { Fragment, type ReactNode } from "react";
+import { Icon } from "./artwork.js";
+import { Button, ErrorMessage, Loading, Note, Select, Switch, TextInput } from "./components.js";
+import { formatApp, formatModel } from "./format.js";
 import { DeleteTopLevelGroup, NicknameSettings, SubgroupSettings, TopLevelSettings } from "./GroupSettings.js";
 import { DEFAULT_VIEW, PERIOD_NAMES, readView, usageQuery, type GroupView, type Tab } from "./groupView.js";
 import { Invites } from "./Invites.js";
@@ -23,32 +25,25 @@ function listAncestors(groups: GroupSummary[], group: GroupSummary): GroupSummar
   return parent ? [...listAncestors(groups, parent), parent] : [];
 }
 
-function GroupLink({ orgId, group, view, className, children }: {
+function GroupLink({ orgId, group, view, className, isCurrent, children }: {
   orgId: string;
   group: GroupSummary;
   view: GroupView;
-  className: string;
+  className?: string;
+  /** Marks the open tab, which the address alone cannot always tell. */
+  isCurrent?: boolean;
   children: ReactNode;
 }) {
+  const shared = {
+    search: view,
+    className,
+    activeOptions: { exact: true },
+    "aria-current": isCurrent ? ("page" as const) : undefined,
+  };
   return group.parentId === null ? (
-    <Link to="/groups/$orgId" params={{ orgId }} search={view} className={className}>{children}</Link>
+    <Link to="/groups/$orgId" params={{ orgId }} {...shared}>{children}</Link>
   ) : (
-    <Link to="/groups/$orgId/$groupId" params={{ orgId, groupId: group.id }} search={view} className={className}>{children}</Link>
-  );
-}
-
-function Choice<Value extends string>({ label, value, options, onChange }: {
-  label: string;
-  value: Value;
-  options: Record<Value, string>;
-  onChange: (value: Value) => void;
-}) {
-  return (
-    <Select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as Value)}>
-      {(Object.entries(options) as [Value, string][]).map(([option, name]) => (
-        <option key={option} value={option}>{name}</option>
-      ))}
-    </Select>
+    <Link to="/groups/$orgId/$groupId" params={{ orgId, groupId: group.id }} {...shared}>{children}</Link>
   );
 }
 
@@ -57,9 +52,10 @@ const localDay = (daysAgo: number) =>
   new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString("sv-SE");
 
 function RangeForm({ from, to, onChange }: { from: string; to: string; onChange: (range: { from: string; to: string }) => void }) {
+  const limits = { required: true, min: "2025-01-01", max: "2099-12-31", style: { width: "auto" } };
   return (
     <form
-      className="flex flex-wrap items-center gap-3"
+      className="row"
       onSubmit={(event) => {
         event.preventDefault();
         const days = new FormData(event.currentTarget);
@@ -67,18 +63,19 @@ function RangeForm({ from, to, onChange }: { from: string; to: string; onChange:
         onChange({ from: first!, to: last! });
       }}
     >
-      <TextInput type="date" name="from" aria-label="From" required min="2025-01-01" max="2099-12-31" defaultValue={from} />
-      <TextInput type="date" name="to" aria-label="To" required min="2025-01-01" max="2099-12-31" defaultValue={to} />
+      <label className="row small">From <TextInput type="date" name="from" defaultValue={from} {...limits} /></label>
+      <label className="row small">To <TextInput type="date" name="to" defaultValue={to} {...limits} /></label>
       <Button type="submit">Apply</Button>
     </form>
   );
 }
 
 /** Offers everything in the period, plus the active choice, so it can always be undone. */
-function Filter({ label, everything, options, value, onChange }: {
+function Filter({ label, everything, options, formatName, value, onChange }: {
   label: string;
   everything: string;
   options: string[];
+  formatName: (name: string) => string;
   value: string | undefined;
   onChange: (value: string | undefined) => void;
 }) {
@@ -87,7 +84,7 @@ function Filter({ label, everything, options, value, onChange }: {
   return (
     <Select aria-label={label} value={value ?? ""} onChange={(event) => onChange(event.target.value || undefined)}>
       <option value="">{everything}</option>
-      {names.map((name) => <option key={name}>{name}</option>)}
+      {names.map((name) => <option key={name} value={name}>{formatName(name)}</option>)}
     </Select>
   );
 }
@@ -104,51 +101,66 @@ function Usage({ orgId, group, hasSubgroups, view, onChange }: {
   const query = usageQuery(view);
   const usage = useGroupUsage(orgId, group.id, query);
   const ranking = hasSubgroups ? rank : "people";
+  const isOverview = tab === "overview";
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap gap-3">
-        <Choice<Period | "custom">
-          label="Period"
-          value={from ? "custom" : period}
-          options={{ ...PERIOD_NAMES, custom: "Custom range" }}
-          onChange={(value) =>
-            onChange(value === "custom" ? { from: localDay(29), to: localDay(0) } : { period: value, from: undefined, to: undefined })
-          }
-        />
-        {from && to && <RangeForm key={`${from} ${to}`} from={from} to={to} onChange={onChange} />}
-        <Choice label="Metric" value={metric} options={{ cost: "Cost", tokens: "Tokens" }} onChange={(value) => onChange({ metric: value })} />
-        {tab === "leaderboard" && hasSubgroups && (
-          <Choice label="Rank" value={ranking} options={{ people: "People", subgroups: "Subgroups" }} onChange={(value) => onChange({ rank: value })} />
-        )}
-        <Filter label="Model" everything="All models" options={usage.data?.filters.models ?? []} value={view.model} onChange={(model) => onChange({ model })} />
-        <Filter label="App" everything="All apps" options={usage.data?.filters.apps ?? []} value={view.app} onChange={(app) => onChange({ app })} />
-      </div>
-      {usage.isPending && <p className="text-sm">Loading usage…</p>}
-      {usage.isError && <ErrorMessage>{describeError(usage.error)}</ErrorMessage>}
-      {usage.data && (
-        // While another period loads, the previous numbers stay visible but faded.
-        <div className={`space-y-4 ${usage.isPlaceholderData ? "opacity-50" : ""}`}>
-          {tab === "overview" ? (
-            <Overview data={usage.data} metric={metric} />
-          ) : (
-            <Leaderboard orgId={orgId} usage={usage.data} metric={metric} ranking={ranking} view={view} />
+    <>
+      <section className="stack-2">
+        <div className="row">
+          <Select
+            aria-label="Period"
+            value={from ? "custom" : period}
+            onChange={(event) => {
+              const value = event.target.value as Period | "custom";
+              onChange(value === "custom" ? { from: localDay(29), to: localDay(0) } : { period: value, from: undefined, to: undefined });
+            }}
+          >
+            {Object.entries({ ...PERIOD_NAMES, custom: "Custom range" }).map(([value, name]) => (
+              <option key={value} value={value}>{name}</option>
+            ))}
+          </Select>
+          <Filter label="Model" everything="All models" options={usage.data?.filters.models ?? []} formatName={formatModel} value={view.model} onChange={(model) => onChange({ model })} />
+          <Filter label="App" everything="All apps" options={usage.data?.filters.apps ?? []} formatName={formatApp} value={view.app} onChange={(app) => onChange({ app })} />
+          {isOverview && (
+            <Switch label="Metric" value={metric} options={{ cost: "Cost", tokens: "Tokens" }} onChange={(value) => onChange({ metric: value })} />
           )}
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {metric === "cost" && "Cost is what this usage would cost at Claude API prices, not what anyone was billed. "}
-            Days follow {usage.data.timezone} time.
-            {group.canManage && (
-              <>
-                {" "}
-                <a className="underline" download href={`/api/v1/orgs/${orgId}/groups/${group.id}/usage.csv?${query}`}>
-                  Download as CSV
-                </a>
-              </>
-            )}
-          </p>
-          <UnusualHours hours={usage.data.unusualHours} timezone={usage.data.timezone} />
+          {!isOverview && hasSubgroups && (
+            <Switch label="Rank" value={ranking} options={{ people: "People", subgroups: "Subgroups" }} onChange={(value) => onChange({ rank: value })} />
+          )}
         </div>
-      )}
-    </section>
+        {from && to && <RangeForm key={`${from} ${to}`} from={from} to={to} onChange={onChange} />}
+        {usage.isPending && <Loading label="Loading usage" />}
+        {usage.isError && <ErrorMessage>{describeError(usage.error)}</ErrorMessage>}
+        {usage.data && (
+          // While another period loads, the previous numbers stay visible but faded.
+          <div className={usage.isPlaceholderData ? "stack-2 stale" : "stack-2"} style={{ marginTop: 28 }}>
+            {isOverview ? (
+              <Overview data={usage.data} metric={metric} />
+            ) : (
+              <Leaderboard
+                orgId={orgId}
+                groupId={group.parentId === null ? undefined : group.id}
+                usage={usage.data}
+                ranking={ranking}
+                view={view}
+              />
+            )}
+            <div className="row between" style={{ marginTop: 24 }}>
+              <p className="small muted prose">
+                {(!isOverview || metric === "cost") && "Cost is what this usage would cost at Claude API prices, not what anyone was billed. "}
+                Days follow {usage.data.timezone} time.
+              </p>
+              {group.canManage && (
+                <a className="btn sm" download href={`/api/v1/orgs/${orgId}/groups/${group.id}/usage.csv?${query}`}>
+                  <Icon name="download" size={16} />
+                  Download CSV
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+      {usage.data && <UnusualHours hours={usage.data.unusualHours} timezone={usage.data.timezone} />}
+    </>
   );
 }
 
@@ -195,41 +207,38 @@ export function GroupPage() {
   return (
     // Remounting per group keeps half-typed names and new invite links from carrying over.
     <Layout key={group.id}>
-      <div className="space-y-4">
+      <div className="stack-2">
         {!isTopLevel && (
-          <nav aria-label="Parent groups" className="flex flex-wrap gap-2 text-sm">
+          <nav aria-label="Parent groups" className="crumbs">
             {listAncestors(groups, group).map((ancestor, index) => (
-              <span key={ancestor.id} className="flex gap-2">
-                {index > 0 && "/"}
-                <GroupLink orgId={orgId} group={ancestor} view={view} className="underline">{ancestor.name}</GroupLink>
-              </span>
+              <Fragment key={ancestor.id}>
+                {index > 0 && <span>/</span>}
+                <GroupLink orgId={orgId} group={ancestor} view={view}>{ancestor.name}</GroupLink>
+              </Fragment>
             ))}
           </nav>
         )}
-        <h1 className="text-2xl font-semibold">{group.name}</h1>
+        <h1>{group.name}</h1>
         {children.length > 0 && (
-          <nav aria-label="Subgroups" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <nav aria-label="Subgroups" className="row">
             {children.map((child) => (
-              <GroupLink key={child.id} orgId={orgId} group={child} view={view} className="underline">{child.name}</GroupLink>
+              <GroupLink key={child.id} orgId={orgId} group={child} view={view} className="btn sm">{child.name}</GroupLink>
             ))}
           </nav>
         )}
         {devices.isSuccess && !isSharing && (
-          <p className="text-sm">
-            You are not sharing any usage with {org.data.name} yet.{" "}
-            <a className="underline" href="/#devices">
-              Choose which devices to share
-            </a>
-          </p>
+          <Note icon="hidden">
+            You are not sharing any usage with {org.data.name} yet. <a href="/#devices">Choose which devices to share</a>
+          </Note>
         )}
-        <nav aria-label="Group pages" className="flex gap-6 border-b border-neutral-300 text-sm dark:border-neutral-700">
+        <nav aria-label="Group pages" className="tabs">
           {tabs.map((name) => (
             <GroupLink
               key={name}
               orgId={orgId}
               group={group}
               view={readView({ ...view, tab: name })}
-              className={`-mb-px border-b-2 py-2 ${name === tab ? "border-current font-semibold" : "border-transparent hover:underline"}`}
+              isCurrent={name === tab}
             >
               {TAB_NAMES[name]}
             </GroupLink>

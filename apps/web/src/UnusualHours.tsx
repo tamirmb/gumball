@@ -1,5 +1,5 @@
 import type { UnusualHour } from "@tokencount/shared";
-import { Section, Table } from "./components.js";
+import { Section, Table, Tag } from "./components.js";
 import { formatCount, formatTokens } from "./format.js";
 
 const REASONS: Record<UnusualHour["reason"], string> = {
@@ -12,8 +12,8 @@ export function UnusualHours({ hours, timezone }: { hours: UnusualHour[]; timezo
   const formatHour = (hour: string) =>
     new Date(hour).toLocaleString(undefined, { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
   return (
-    <Section title="Unusual usage">
-      <p className="text-sm">
+    <Section title={<>Unusual usage <Tag kind="warn">{hours.length}</Tag></>}>
+      <p className="prose">
         These hours look too high to be right. They still count in the totals. Only managers see this list.
       </p>
       <Table

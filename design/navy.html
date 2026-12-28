@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokencount navy look</title>
+<meta name="claude:search" content="A flat, square-cornered design system and clickable sample app for tokencount, a website with group leaderboards for coding agent usage. Try every screen as an owner or a member, at desktop or phone width, then read the colors, type, components, charts and writing rules. One dark navy ink on off-white, hairlines, square corners, large light headings, and charts made of counted dots. Also called a style guide, UI kit or component library.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400..700&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="navy.css">
+<style>
+/* Only this page. Everything the app would reuse is in theme.css. */
+html { scroll-padding-top: 24px; }
+body { overflow-x: clip; }
+.wrap { width: min(90%, 72rem); margin-inline: auto; }
+@media (max-width: 640px) { .wrap { width: calc(100% - 32px); } }
+@media (max-width: 760px) { .page-head { justify-content: space-between; } .page-head nav { order: 1; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; } .page-head nav a { flex: none; } #view-options .seg:last-child { display: none; } }
+.page-head { border: 0; }
+.page-head nav a { color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; padding: 9px 0; }
+.page-head nav a:hover { color: var(--link); text-decoration: underline; }
+.hero { background: var(--banner); color: var(--on-banner); overflow: hidden; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 5vw, 72px); align-items: end; padding-top: clamp(32px, 5vw, 64px); }
+.hero h1 { font-size: clamp(2.3rem, 5.4vw, 4.4rem); line-height: .98; }
+.hero p { margin-top: 20px; max-width: 42ch; font-size: clamp(1rem, 1.5vw, 1.125rem); }
+.hero .copy { align-self: center; padding-bottom: clamp(32px, 5vw, 64px); }
+.hero .btn { margin-top: 28px; border-color: var(--on-banner); background: var(--on-banner); color: var(--banner); }
+.hero .btn:hover { text-decoration: underline; }
+.hero svg { width: 100%; height: auto; }
+@media (max-width: 760px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } .hero .copy { padding-bottom: 28px; } }
+.part { padding-top: clamp(48px, 7vw, 88px); }
+.part > header { display: grid; gap: 12px; margin-bottom: 32px; }
+.part > header h2 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); letter-spacing: -.06em; line-height: 1.05; }
+.part > header p { max-width: 66ch; }
+#picker { display: flex; flex-wrap: wrap; padding: 0 0 2px 2px; margin-bottom: 14px; }
+@media (max-width: 760px) { #picker { flex-wrap: nowrap; overflow-x: auto; } }
+#picker button { flex: none; min-height: 44px; margin: 0 0 -2px -2px; padding: 0 12px; border: var(--rule); background: var(--panel); font-size: 13px; font-weight: 600; cursor: pointer; }
+#picker button:hover { color: var(--link); }
+#picker button[aria-pressed="true"] { background: var(--link); color: var(--on-link); }
+#picker button:focus-visible { outline-offset: -5px; }
+.window { border: var(--rule); box-shadow: 8px 8px 0 var(--shadow); background: var(--surface); }
+.window-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 10px 12px; border-bottom: var(--rule); }
+.window-bar #path { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+#stage { min-height: 640px; }
+#stage[data-width="phone"] { padding: 24px 0; }
+#stage[data-width="phone"] #app { width: min(390px, 100%); margin: 0 auto; outline: var(--rule); }
+#screen-note { min-height: 3.2em; margin-top: 24px; max-width: 80ch; }
+.guide { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: start; }
+.rail { position: sticky; top: 24px; margin-top: clamp(48px, 7vw, 88px); padding: 16px 18px; }
+.rail b { display: block; padding-bottom: 8px; border-bottom: var(--rule); }
+.rail a { display: block; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; text-decoration: none; }
+.rail a:hover { text-decoration: underline; } .rail a:last-child { border: 0; padding-bottom: 0; }
+@media (max-width: 960px) { .guide { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } }
+.kit { container-type: inline-size; }
+.spec { padding: 28px 0; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+.part > header + .spec { border-top: var(--rule); }
+.spec > h3 { font-size: 1.2rem; } .spec > h3 + p { margin: 6px 0 20px; max-width: 66ch; }
+.spec h4 { margin: 24px 0 10px; font-size: 13px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; }
+.swatches li { display: grid; justify-items: start; line-height: 1.45; font-size: 14px; } .swatches code { font-size: 13px; padding: 0; background: none; }
+.chip { width: 100%; height: 72px; margin-bottom: 8px; border: var(--rule); }
+.types li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.types small { color: var(--muted); }
+@container (max-width: 40rem) { .types li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+#space li { display: grid; grid-template-columns: 5rem 4rem 1fr; align-items: center; padding: 6px 0; font-size: 14px; } #space i { height: 16px; background: var(--link); }
+.depths { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 24px; }
+.depths > div { min-height: 128px; padding: 14px; font-size: 14px; } .depths small { display: block; }
+#icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 20px 12px; } #icons li { display: grid; gap: 8px; }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 20px 16px; } .states > div { display: grid; gap: 8px; justify-items: start; align-content: start; } .states small { color: var(--muted); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px; align-items: start; }
+.writing :is(th, td) { white-space: normal; vertical-align: top; }
+.page-foot { margin-top: 72px; padding: 24px 0 40px; border-top: var(--rule); font-size: 13px; }
+/* Navy look: page furniture. */
+.page-head { padding: 22px 0; }
+.page-head nav { gap: 0 var(--s5); } .page-head nav a { font-size: 15px; font-weight: 500; }
+.hero .wrap { display: block; padding-top: clamp(36px, 5vw, 68px); padding-bottom: 28px; }
+.hero .copy { position: relative; z-index: 1; width: fit-content; padding: 0 28px 14px 0; background: var(--banner); }
+.hero h1 { max-width: 11ch; font-size: clamp(2.8rem, 6.6vw, 5.4rem); line-height: .96; letter-spacing: -.055em; }
+.hero p { max-width: 38ch; }
+.hero .btn { border-color: var(--on-banner); background: var(--on-banner); color: #14244d; }
+.hero .btn:hover { background: #cdd6ef; border-color: #cdd6ef; text-decoration: none; }
+.board-art { position: relative; margin-top: -354px; } .board-art svg { display: block; width: 100%; height: auto; }
+.board-art p { margin: 0; font-size: 14px; line-height: 1.45; }
+.board-art .flag { position: absolute; width: 11.5rem; padding-left: 12px; } .board-art .key { margin-top: 14px; max-width: none; font-family: var(--mono); font-size: 13px; color: #b9c3df; }
+.board-art.small { display: none; }
+@media (max-width: 1100px) { .board-art { margin-top: -30vw; } }
+@media (max-width: 760px) { .board-art.wide { display: none; } .board-art.small { display: block; margin-top: 8px; } .board-art .flag { right: 0; width: auto; padding-left: 8px; font-size: 13px; line-height: 1.35; } }
+.part { padding-top: clamp(64px, 9vw, 120px); }
+.part > header h2 { font-size: clamp(2.1rem, 4.6vw, 3.4rem); font-weight: 500; letter-spacing: -.05em; }
+#picker { padding: 0 0 1px 1px; } #picker button { margin: 0 0 -1px -1px; font-weight: 500; }
+#picker button:hover { color: var(--ink); background: var(--tint); }
+#picker button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.window { box-shadow: none; } .window-bar #path { font-family: var(--mono); font-weight: 400; }
+.app-in > .topbar { padding: 22px 0; }
+#stage[data-width="phone"] { background: var(--tint); }
+.spec > h3 { font-size: 1.35rem; font-weight: 500; letter-spacing: -.025em; }
+.rail { padding: 0; border: 0; background: none; } .rail b { font-weight: 500; color: var(--muted); } .rail a { font-size: 14px; font-weight: 500; }
+.types small { font-family: var(--mono); }
+.turned { padding: 14px; }
+</style>
+</head>
+<body>
+<header class="topbar page-head wrap">
+  <a class="brand" href="#top" id="top"><span data-token="t" data-size="30"></span>tokencount</a>
+  <nav aria-label="Page"><a href="#sample-app">Sample app</a><a href="#foundations">Foundations</a><a href="#components">Components</a><a href="#data">Data</a><a href="#writing">Writing</a></nav>
+  <button type="button" class="btn sm" id="theme">Light / dark</button>
+</header>
+
+<div class="hero"><div class="wrap">
+  <div class="copy"><h1>Token&shy;count design system</h1><p>One navy ink on off-white, with usage counted out in dots. Every screen of the app, and every part they are built from.</p><a class="btn" href="#sample-app">Try the sample app</a></div>
+  <div id="hero-art"></div>
+</div></div>
+
+<main>
+<section class="part wrap" id="sample-app">
+  <header><h2>Sample app</h2><p>Click through it like the real thing, or jump to a screen. People and numbers are made up, and nothing you change is saved.</p></header>
+  <div id="picker" role="group" aria-label="Screens"></div>
+  <div class="window">
+    <div class="window-bar"><span id="path"></span><div class="row" id="view-options"></div></div>
+    <div id="stage"><div class="app" id="app"></div></div>
+  </div>
+  <p id="screen-note" aria-live="polite"></p>
+</section>
+
+<div class="guide wrap">
+<nav class="panel lift rail" aria-label="Design system"><b>On this page</b>
+  <a href="#color">Color</a><a href="#type">Type</a><a href="#spacing">Spacing</a><a href="#depth">Lines and fills</a><a href="#pixels">Tokens and icons</a>
+  <a href="#buttons">Buttons</a><a href="#fields">Fields</a><a href="#switches">Switches and tabs</a><a href="#tags">Tags</a><a href="#messages">Messages</a><a href="#dialogs">Dialogs and toasts</a><a href="#terminal">Terminal</a>
+  <a href="#totals">Totals</a><a href="#ranking">Ranking table</a><a href="#trend">Trend</a><a href="#mix">Mix</a><a href="#words">Words</a><a href="#numbers">Numbers</a>
+</nav>
+<div class="kit">
+
+<section class="part" id="foundations">
+  <header><h2>Foundations</h2><p>One ink, one paper, square corners and no shadows. When something is chosen, pressed or yours, ink and paper trade places.</p></header>
+
+  <article class="spec" id="color"><h3>Color</h3><p>Navy on off-white does nearly everything, and there is no black. Green, amber and red appear only when something needs a status, always with a word on them.</p>
+    <ul class="swatches" id="colors"></ul>
+    <h4>Chart colors</h4><ul class="swatches" id="chart-colors"></ul>
+    <p class="small muted" style="margin-top:16px">Four steps of the same navy, always in this order, with a line between them. They differ in lightness, so they stay apart without relying on color vision.</p></article>
+
+  <article class="spec" id="type"><h3>Type</h3><p>Schibsted Grotesk, large and light for headings. DM Mono for numbers in tables and charts, and for commands and codes.</p>
+    <ul class="types">
+      <li><small>Page title<br>56px, 500</small><h1>My usage</h1></li>
+      <li><small>Group name<br>56px, 500</small><h1 class="typed">iOS Guild</h1></li>
+      <li><small>Section<br>26px, 500</small><h2>Unusual usage</h2></li>
+      <li><small>Small heading<br>18px, 600</small><h3>Cost per day</h3></li>
+      <li><small>Text<br>16px, 400</small><p>Joining does not share your usage. You choose that separately for each device.</p></li>
+      <li><small>Table<br>15px, 400</small><p class="num" style="font-size:15px">1,284 &nbsp; 48,201,993</p></li>
+      <li><small>Label or note<br>13px, the smallest size</small><p class="small muted">Days follow Europe/London time.</p></li>
+    </ul>
+    <p class="small muted" style="margin-top:16px">Everything is in sentence case, so names that people typed look the way they typed them.</p></article>
+
+  <article class="spec" id="spacing"><h3>Spacing</h3><p>8 inside a control, 16 between related things, 64 between sections. Space does the work that boxes would.</p><ul id="space"></ul></article>
+
+  <article class="spec" id="depth"><h3>Lines and fills</h3><p>There are no shadows. Lines separate, and a navy fill draws the eye.</p>
+    <div class="depths">
+      <div style="border-bottom:1px solid var(--line)"><b>Hairline</b><small class="muted">Between rows of the same list.</small></div>
+      <div style="border:var(--rule)"><b>Rule</b><small class="muted">Around a control, and above a section.</small></div>
+      <div class="turned"><b>Turned</b><small class="muted">Chosen, pressed, yours, or the main number.</small></div>
+      <div style="border:var(--rule);background-image:var(--hatch)"><span style="background:var(--panel);padding:2px 6px;display:inline-block"><b>Hatch</b><small class="muted">A value exists, but you may not see it.</small></span></div>
+    </div></article>
+
+  <article class="spec" id="pixels"><h3>Tokens and icons</h3><p>The token is the logo, the medal for the first three places, and the picture on empty pages. First place is solid, second has two rings, third has one.</p>
+    <div class="row" style="gap:24px"><span data-token="t" data-size="48"></span><span data-token="1" data-size="48"></span><span data-token="2" data-medal="2" data-size="48"></span><span data-token="3" data-medal="3" data-size="48"></span><span class="brand" style="font-size:1.6rem"><span data-token="t" data-size="36"></span>tokencount</span></div>
+    <h4>Icons</h4><ul id="icons"></ul></article>
+</section>
+
+<section class="part" id="components">
+  <header><h2>Components</h2><p>Each one changes size with the space it sits in, not with the window.</p></header>
+
+  <article class="spec" id="buttons"><h3>Buttons</h3><p>One primary button per screen. It is solid navy, and pressing any button swaps its ink and paper.</p>
+    <div class="states">
+      <div><small>Primary</small><button class="btn primary">Approve</button></div><div><small>Hover</small><button class="btn primary is-hover">Approve</button></div><div><small>Pressed</small><button class="btn primary is-active">Approve</button></div><div><small>Focus</small><button class="btn primary is-focus">Approve</button></div><div><small>Busy</small><button class="btn primary" aria-busy="true">Saving</button></div><div><small>Off</small><button class="btn primary" disabled>Approve</button></div>
+      <div><small>Secondary</small><button class="btn">Sign out</button></div><div><small>Hover</small><button class="btn is-hover">Sign out</button></div><div><small>Small</small><button class="btn sm">Unlink</button></div><div><small>With icon</small><button class="btn"><span data-icon="copy" data-size="16"></span>Copy</button></div><div><small>Danger</small><button class="btn danger">Delete</button></div><div><small>Danger, final step</small><button class="btn danger solid">Delete</button></div>
+    </div></article>
+
+  <article class="spec" id="fields"><h3>Fields</h3><p>Every field has a visible label. Focus thickens the border. Checkboxes are squares, single choices are diamonds.</p>
+    <div class="pair">
+      <label class="field">Group name<input class="input" id="demo-name" value="Platform"></label>
+      <label class="field">Nickname<input class="input is-focus" id="demo-focus" value="sudo_alex"><small>Shown focused.</small></label>
+      <label class="field">Group name<input class="input" id="demo-error" value="Mobile" aria-invalid="true" aria-describedby="demo-error-text"><small id="demo-error-text" style="color:var(--danger)">Another group here already has that name.</small></label>
+      <label class="field">Role<select class="select" id="demo-select"><option>Member</option><option>Admin</option><option>Owner</option></select></label>
+      <label class="field">First day<input class="input" type="date" id="demo-date" value="2026-12-01"></label>
+      <label class="field">Group name<input class="input" id="demo-off" value="Acme" disabled><small>Off while saving.</small></label>
+    </div>
+    <h4>Login code</h4><input class="input code-input" style="max-width:24rem" id="demo-code" aria-label="Login code" autocomplete="off" value="KTRX-48BN">
+    <div class="pair" style="margin-top:24px"><div><h4 style="margin-top:0">Settings that save right away</h4><label class="check"><input type="checkbox" id="demo-c1" checked><span>Members can see each person's usage</span></label><label class="check"><input type="checkbox" id="demo-c2"><span>Anyone in Acme can join this subgroup</span></label></div>
+      <div><h4 style="margin-top:0">One choice, nothing chosen for you</h4><div class="options"><label class="check"><input type="radio" name="demo-r" id="demo-r1"><span>Yes, from now on</span></label><label class="check"><input type="radio" name="demo-r" id="demo-r2"><span>No, keep it private</span></label></div></div></div></article>
+
+  <article class="spec" id="switches"><h3>Switches and tabs</h3><p>A switch shows up to six short options at once. Use a dropdown for longer lists, such as models. Tabs change the page, switches change the numbers. These examples are still pictures: try the live ones in the sample app.</p>
+    <div class="stack-2"><div class="seg" role="group" aria-label="Metric example"><button type="button" aria-pressed="true">Cost</button><button type="button" aria-pressed="false">Tokens</button></div>
+    <div class="tabs"><button type="button" aria-current="page">Leaderboard</button><button type="button">Overview</button><button type="button">People</button><button type="button">Settings</button></div></div></article>
+
+  <article class="spec" id="tags"><h3>Tags</h3><p>Short facts about a person, device or number. They are never buttons.</p>
+    <div class="row"><span class="tag you">You</span><span class="tag">Owner</span><span class="tag">Admin</span><span class="tag">Member</span><span class="tag ok">Sharing</span><span class="tag ok">Up to date</span><span class="tag warn">Quiet for 9 days</span><span class="tag">Unlinked</span><span class="tag hidden"><span>Hidden</span></span></div></article>
+
+  <article class="spec" id="messages"><h3>Messages</h3><p>A message sits next to what caused it, and says what to do next.</p>
+    <div class="stack-2"><p class="note"><span data-icon="hidden"></span><span>You are not sharing any usage with Acme yet. <a href="#messages">Choose which devices to share</a></span></p>
+    <p class="note bad"><span data-icon="warning"></span><span>Every group with other people in it needs an owner. Make someone else an owner first.</span></p>
+    <p class="note warn"><span data-icon="clock"></span><span>ThinkPad has not synced for 9 days. Run <code>tokencount status</code> on it.</span></p>
+    <p class="note ok"><span data-icon="check"></span><span>Device linked. You can return to your terminal.</span></p>
+    <div class="pair"><div class="empty"><span data-token="t" data-medal="2" data-size="36"></span><h3>No shared usage in this period</h3><p>Try a longer period, or clear the filters.</p></div>
+    <div class="panel stack-2" aria-hidden="true"><b>Loading usage</b><span class="skeleton" style="width:60%"></span><span class="skeleton"></span><span class="skeleton" style="width:80%"></span></div></div>
+    <p class="small muted">When only the period or a filter changes, keep the old numbers on screen at half strength until the new ones arrive.</p></div></article>
+
+  <article class="spec" id="dialogs"><h3>Dialogs and toasts</h3><p>The title is the question and the button repeats the verb. Deleting a whole group or account asks you to type its name on the page instead.</p>
+    <div class="pair"><div class="dialog"><h2 class="typed">Unlink Studio Mac?</h2><p>Usage it already uploaded is kept, and stays shared.</p><div class="row"><button class="btn primary">Unlink</button><button class="btn">Cancel</button></div></div>
+    <div class="stack-2"><button type="button" class="btn danger" data-ask="device" data-name="ThinkPad">Try a delete dialog</button><br><button type="button" class="btn" data-toast="Invite canceled">Try a toast</button><br><div class="toast"><span data-icon="check" data-size="16"></span>Copied</div></div></div></article>
+
+  <article class="spec" id="terminal"><h3>Terminal</h3><p>Commands and what they print. Always dark, so it looks like where the command goes. Warnings are yellow.</p><div id="demo-setup"></div></article>
+</section>
+
+<section class="part" id="data">
+  <header><h2>Data</h2><p>Bars are rows of dots, with the number printed next to them. Every chart can also be read as a table.</p></header>
+  <article class="spec" id="totals"><h3>Totals</h3><p>Two to four numbers in one ruled block, with the main one turned. A hidden total keeps its place and gets the hatch.</p><div id="demo-tiles"></div></article>
+  <article class="spec" id="ranking"><h3>Ranking table</h3><p>Tokens for the first three, your own row turned, and bars measured against first place. In a narrow space each row folds into a card.</p><div id="demo-board"></div></article>
+  <article class="spec" id="trend"><h3>Trend</h3><p>One ink, three grid lines and the highest point named. Hatched days had fewer than 3 active people. Hover or tab through the columns.</p><div id="demo-trend"></div></article>
+  <article class="spec" id="mix"><h3>Mix</h3><p>Separate bars compare models or apps. A split bar shows the four kinds of token, which always keep the same shades.</p><div class="pair"><div id="demo-bars"></div><div id="demo-strip"></div></div></article>
+</section>
+
+<section class="part" id="writing">
+  <header><h2>Writing</h2><p>Plain, short and exact. People are trusting us with data about how they work, so say what is shared and with whom.</p></header>
+  <article class="spec" id="words"><h3>Words</h3><p>Use one name for each thing, everywhere.</p>
+    <table class="table writing"><thead><tr><th>Write</th><th>Instead of</th></tr></thead><tbody>
+      <tr><td>Group, subgroup</td><td>Org, team, workspace</td></tr><tr><td>Responses</td><td>Messages, requests</td></tr><tr><td>App (Terminal, VS Code)</td><td>Entrypoint (cli, claude-vscode)</td></tr><tr><td>Opus 5.6</td><td>claude-opus-5-6</td></tr>
+      <tr><td>Unlink (keeps the usage) or Delete (removes it)</td><td>Remove device</td></tr><tr><td>This invite has expired or was already used. Ask for a new one.</td><td>Invalid token</td></tr></tbody></table></article>
+  <article class="spec" id="numbers"><h3>Numbers</h3><p>Never let missing data look like zero.</p>
+    <table class="table writing"><thead><tr><th>Shown as</th><th>When</th></tr></thead><tbody>
+      <tr><td><b>$1,284.50</b></td><td>Cost, always with cents</td></tr><tr><td><b>&lt;$0.01</b></td><td>Cost above zero that would round to nothing</td></tr><tr><td><b>Unpriced</b></td><td>None of the tokens have a known price</td></tr><tr><td><b>$12.40 + unpriced</b></td><td>Some of them do not</td></tr>
+      <tr><td><b>48.2M</b></td><td>Tokens in tiles, charts and rankings</td></tr><tr><td><b>48,201,993</b></td><td>Tokens on your own usage page, to check a sync</td></tr><tr><td><b>Hidden</b></td><td>Fewer than 3 people were active, and members cannot see individuals</td></tr><tr><td><b>Never</b></td><td>A device that has not synced yet</td></tr></tbody></table></article>
+</section>
+</div></div>
+</main>
+<footer class="page-foot wrap">The token, icons and dot board were drawn for tokencount. People and numbers are made up.</footer>
+<dialog id="ask" aria-labelledby="ask-title"></dialog>
+<div class="toasts" id="toasts" role="status"></div>
+<script src="navy.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

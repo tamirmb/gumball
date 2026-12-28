@@ -1,17 +1,15 @@
-@import "tailwindcss";
+/* The look comes from the design system in /design. Open design/brutal.html to see every part of it. */
+@import "@fontsource-variable/schibsted-grotesk/index.css";
+@import "@fontsource/dm-mono/400.css";
+@import "@fontsource/dm-mono/500.css";
+@import "../../../design/theme.css";
+@import "../../../design/navy.css";
+@import "../../../design/brutal.css";
 
-@theme {
-  --color-series: #257de0;
-}
-
-@layer base {
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --color-series: #338ced;
-    }
-  }
-
-  body {
-    @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
-  }
-}
+/* Only what differs between a full browser window and the framed sample app. */
+:root { --font: "Schibsted Grotesk Variable", "Helvetica Neue", Arial, sans-serif; }
+.app { min-height: 100dvh; overflow-x: clip; }
+.gate { min-height: 100dvh; }
+/* The bar spans the window, while its content lines up with the page. */
+.app-in > .topbar { margin-inline: calc(50% - 50cqi); padding-inline: calc(50cqi - 50%); }
+.wide { width: 100%; }

@@ -1,6 +1,6 @@
 import type { GroupSummary } from "@tokencount/shared";
 import { Link } from "@tanstack/react-router";
-import { Button, ErrorMessage, NameForm, Section, Table } from "./components.js";
+import { Button, ErrorMessage, NameForm, Section, Table, Tag } from "./components.js";
 import { describeError, useChange } from "./queries.js";
 
 export interface TreeEntry {
@@ -39,15 +39,15 @@ export function Subgroups({
               <Link
                 to="/groups/$orgId/$groupId"
                 params={{ orgId, groupId: group.id }}
-                className="underline"
                 style={{ marginLeft: `${depth * 1.5}rem` }}
               >
                 {group.name}
               </Link>,
-              group.myRole === "admin" ? "Admin" : group.myRole === "member" ? "Member" : "",
+              group.myRole && <Tag>{group.myRole === "admin" ? "Admin" : "Member"}</Tag>,
               group.memberCount,
               group.allowSelfJoin && !group.myRole && (
                 <Button
+                  isSmall
                   disabled={change.isPending}
                   onClick={() => change.mutate({ method: "POST", path: `/orgs/${orgId}/groups/${group.id}/join` })}
                 >

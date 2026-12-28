@@ -8,12 +8,13 @@ export function NewGroupPage() {
   const create = useChange<{ id: string }>();
   return (
     <Layout>
-      <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">New group</h1>
-        <p className="text-sm">You will be its owner. You can invite people and add subgroups, such as departments and teams, next.</p>
+      <section className="stack-2">
+        <h1>New group</h1>
+        <p className="prose">You will be its owner. You can invite people and add subgroups, such as departments and teams, next.</p>
         <NameForm
           label="Group name"
           action="Create"
+          isPrimary
           disabled={create.isPending}
           onSubmit={(name) =>
             create.mutate(

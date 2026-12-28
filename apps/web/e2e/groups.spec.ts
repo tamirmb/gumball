@@ -11,6 +11,9 @@ async function signedInPage(browser: Browser, person: string, path = "/"): Promi
 const openTab = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Group pages" }).getByRole("link", { name }).click();
 
+const choose = (page: Page, group: string, name: string) =>
+  page.getByRole("group", { name: group }).getByRole("button", { name }).click();
+
 /** A million input tokens on Opus 5.6, which cost $4. */
 function yesterdaysBucket() {
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 13);
@@ -23,6 +26,7 @@ function yesterdaysBucket() {
 
 test("an owner sets up subgroups, invites someone, and they choose what to share", async ({ browser, request }) => {
   const owner = await signedInPage(browser, "Sam");
+  await owner.getByRole("link", { name: "My groups" }).click();
   await owner.getByRole("link", { name: "New group" }).click();
   await owner.getByLabel("Group name").fill("Acme");
   await owner.getByRole("button", { name: "Create" }).click();
@@ -74,11 +78,13 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   });
   expect(await uploaded.json()).toEqual({ accepted: 1, rejected: [] });
 
-  await owner.goto("/");
-  await owner.getByRole("navigation").getByRole("link", { name: "Acme" }).click();
+  await owner.goto("/groups");
+  await owner.getByRole("button", { name: "Leave Acme" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
+  await expect(owner.getByRole("alert")).toContainText("You are still in Acme. Every group with other people in it needs an owner.");
+  await owner.getByRole("cell").getByRole("link", { name: "Acme" }).click();
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("1Alex (Night Owl)$4.00");
-  await owner.getByLabel("Metric").selectOption("Tokens");
-  await owner.getByLabel("Rank").selectOption("Subgroups");
+  await choose(owner, "Rank", "Subgroups");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");
   await owner.getByLabel("Period").selectOption("Custom range");
   await owner.getByLabel("From").fill("2025-03-01");
@@ -88,19 +94,23 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await owner.getByLabel("Period").selectOption("Last 30 days");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1M");
   const download = owner.waitForEvent("download");
-  await owner.getByRole("link", { name: "Download as CSV" }).click();
+  await owner.getByRole("link", { name: "Download CSV" }).click();
   expect(readFileSync(await (await download).path(), "utf8")).toContain(",Alex,alex@example.com,claude-opus-5-6,");
   await openTab(owner, "Overview");
   await expect(owner.getByText("1 of 2")).toBeVisible();
+  await choose(owner, "Metric", "Tokens");
   await expect(owner.getByRole("figure").filter({ hasText: "Tokens per day" })).toBeVisible();
   await openTab(owner, "People");
-  await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Yes");
+  await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Sharing");
   await expect(owner.getByRole("row", { name: /Sam/ })).toContainText("Not yet");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1");
 
   await member.goto("/");
-  member.once("dialog", (dialog) => dialog.accept());
   await member.getByLabel("Acme").selectOption("Not shared");
+  await member.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(member.getByLabel("Acme")).toHaveValue("shared");
+  await member.getByLabel("Acme").selectOption("Not shared");
+  await member.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
   await expect(member.getByLabel("Acme")).toHaveValue("private");
   await owner.reload();
   await expect(owner.getByRole("row", { name: /Alex/ })).toContainText("Not yet");
@@ -109,15 +119,15 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await subgroups.getByRole("link", { name: "Engineering" }).click();
   await subgroups.getByRole("link", { name: "Vision" }).click();
   await openTab(owner, "Settings");
-  owner.once("dialog", (dialog) => dialog.accept());
-  await owner.getByRole("button", { name: "Delete subgroup" }).click();
+  await owner.getByRole("button", { name: "Delete Vision" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();
 
   await openTab(owner, "Settings");
   await expect(owner.getByRole("button", { name: "Delete Acme" })).toBeDisabled();
-  await owner.getByLabel("Name of the group to delete").fill("Acme");
+  await owner.getByLabel("Type Acme to confirm").fill("Acme");
   await owner.getByRole("button", { name: "Delete Acme" }).click();
-  await expect(owner.getByRole("heading", { name: "My usage" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "My groups" })).toBeVisible();
   await expect(owner.getByRole("link", { name: "Acme" })).toHaveCount(0);
   await member.reload();
   await expect(member.getByText("Alex laptop")).toBeVisible();

@@ -2,7 +2,7 @@ import type { InvitePreview } from "@tokencount/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { request, RequestError } from "./api.js";
-import { Button, CenteredPage, ErrorMessage } from "./components.js";
+import { Button, CenteredPage, ErrorMessage, HomeLink, Note } from "./components.js";
 import { describeError, useChange } from "./queries.js";
 
 export function InvitePage() {
@@ -20,21 +20,20 @@ export function InvitePage() {
     return (
       <CenteredPage title="Invite not available">
         <ErrorMessage>{describeError(preview.error)}</ErrorMessage>
-        <a className="text-sm underline" href="/">
-          Go to my usage
-        </a>
+        <HomeLink />
       </CenteredPage>
     );
   }
   const { orgName, groupName } = preview.data;
   return (
     <CenteredPage title={`Join ${orgName}`}>
-      <p className="text-sm">
-        {groupName ? `You will join ${orgName} and its subgroup ${groupName}.` : `You will become a member of ${orgName}.`}{" "}
-        Joining does not share your usage. You choose that separately for each device.
+      <p>
+        {groupName ? `You will join ${orgName} and its subgroup ${groupName}.` : `You will become a member of ${orgName}.`}
       </p>
+      <Note icon="hidden">Joining does not share your usage. You choose that separately for each device.</Note>
       <Button
         variant="primary"
+        isWide
         disabled={accept.isPending}
         onClick={() =>
           accept.mutate(

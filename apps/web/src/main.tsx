@@ -8,11 +8,13 @@ import {
 } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CenteredPage, ErrorMessage } from "./components.js";
+import { CenteredPage, ErrorMessage, HomeLink } from "./components.js";
 import { AccountPage } from "./AccountPage.js";
+import { FeedbackProvider } from "./feedback.js";
 import { DevicePage } from "./DevicePage.js";
 import { GroupPage } from "./GroupPage.js";
 import { readView } from "./groupView.js";
+import { GroupsPage } from "./GroupsPage.js";
 import { InvitePage } from "./InvitePage.js";
 import { NewGroupPage } from "./NewGroupPage.js";
 import { useSession } from "./queries.js";
@@ -38,9 +40,8 @@ const rootRoute = createRootRoute({
   component: RequireSession,
   notFoundComponent: () => (
     <CenteredPage title="Page not found">
-      <a className="text-sm underline" href="/">
-        Go to my usage
-      </a>
+      <p>Check the address, or start from your own usage.</p>
+      <HomeLink />
     </CenteredPage>
   ),
 });
@@ -51,6 +52,7 @@ const router = createRouter({
     createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/groups", component: GroupsPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
     createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId/$groupId", component: GroupPage, validateSearch: readView }),
   ]),
@@ -65,7 +67,9 @@ declare module "@tanstack/react-router" {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { request, RequestError } from "./api.js";
-import { Button, CenteredPage, ErrorMessage } from "./components.js";
+import { Button, CenteredPage, ErrorMessage, HomeLink, TextInput } from "./components.js";
 import { useMe } from "./queries.js";
 
 type Decision = "approve" | "deny";
@@ -48,15 +48,16 @@ export function DevicePage() {
 
   if (decide.isSuccess) {
     return (
-      <CenteredPage title={decide.data === "approve" ? "Device linked" : "Login denied"}>
-        <p className="text-sm">
+      <CenteredPage
+        title={decide.data === "approve" ? "Device linked" : "Login denied"}
+        icon={decide.data === "approve" ? "check" : "close"}
+      >
+        <p>
           {decide.data === "approve"
             ? "You can close this page and return to your terminal."
             : "The device was not linked to your account."}
         </p>
-        <a className="text-sm underline" href="/">
-          Go to my usage
-        </a>
+        <HomeLink />
       </CenteredPage>
     );
   }
@@ -65,37 +66,39 @@ export function DevicePage() {
   const hasAnswered = me.isSuccess && orgs.every((org) => sharing[org.id]);
   return (
     <CenteredPage title="Link a device">
-      <p className="text-sm">
+      <p>
         Only approve this if you just ran <code>tokencount login</code> and your terminal shows the same code.
       </p>
-      <input
+      <TextInput
         aria-label="Login code"
-        className="rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-center font-mono text-2xl tracking-widest dark:border-neutral-700"
+        className="input code-input"
         value={userCode}
         autoComplete="off"
         onChange={(event) => setUserCode(event.target.value.trim().toUpperCase())}
       />
-      <p className="text-sm">
+      <p className="small muted">
         The device can then upload token counts, models, session IDs and times to your account. It never sends
         messages, code or file names.
       </p>
       {orgs.map((org) => (
-        <fieldset key={org.id} className="space-y-2 text-sm">
-          <legend className="mb-2 font-medium">Share this device's usage with {org.name}?</legend>
-          {SHARING_OPTIONS.map(({ value, label }) => (
-            <label key={value} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name={org.id}
-                checked={sharing[org.id] === value}
-                onChange={() => setSharing({ ...sharing, [org.id]: value })}
-              />
-              {label}
-            </label>
-          ))}
+        <fieldset key={org.id}>
+          <legend className="field" style={{ marginBottom: 8 }}>Share this device's usage with {org.name}?</legend>
+          <div className="options">
+            {SHARING_OPTIONS.map(({ value, label }) => (
+              <label key={value} className="check">
+                <input
+                  type="radio"
+                  name={org.id}
+                  checked={sharing[org.id] === value}
+                  onChange={() => setSharing({ ...sharing, [org.id]: value })}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       ))}
-      <div className="flex gap-3">
+      <div className="row">
         <Button
           variant="primary"
           disabled={!userCode || !hasAnswered || decide.isPending}
