@@ -190,7 +190,8 @@ export function GroupPage() {
   if (org.isError) return <Layout><ErrorMessage>{describeError(org.error)}</ErrorMessage></Layout>;
   const { address, groups } = org.data;
   // Links by ID keep working, and lead to the custom address if there is one.
-  if (address && address !== orgId) {
+  // While refreshing, the address may be an old one that no longer works.
+  if (address && address !== orgId && !org.isFetching) {
     return (
       <Layout>
         {groupId

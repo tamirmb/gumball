@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
+import { GROUP_ADDRESS } from "@tokencount/shared";
 import { Icon, Token, type IconName } from "./artwork.js";
 
 const BUTTON_STYLES = { primary: "primary", secondary: "", danger: "danger", "danger-solid": "danger solid" };
@@ -224,6 +225,27 @@ export function NameForm({
         {action}
       </Button>
     </form>
+  );
+}
+
+export function AddressInput({ value, onChange }: { value: string; onChange: (address: string) => void }) {
+  return (
+    <label className="field">
+      Custom address (optional)
+      <TextInput
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="acme"
+        minLength={GROUP_ADDRESS.minLength}
+        maxLength={GROUP_ADDRESS.maxLength}
+        pattern={GROUP_ADDRESS.pattern}
+        title="Lowercase letters and numbers, with single hyphens between them"
+        value={value}
+        onChange={(event) => onChange(event.target.value.trim().toLowerCase())}
+      />
+      <small>{window.location.host}/groups/{value || "acme"}</small>
+    </label>
   );
 }
 

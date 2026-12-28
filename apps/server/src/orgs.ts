@@ -16,7 +16,7 @@ import { loadGroupPeople, withDescendants, type Access, type Group } from "./acc
 import type { AppDatabase } from "./db/database.js";
 import { deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "./db/schema.js";
 import { forbidden, notFound, RequestError } from "./errors.js";
-import { listFeatures } from "./features.js";
+import { listFeatures, requireFeature } from "./features.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
 const ROOT_GROUP_NAME = "Everyone";
@@ -48,17 +48,20 @@ export function describeMe(database: AppDatabase, me: SignedInUser, canCreateOrg
   return { canCreateOrg, features: listFeatures(me), orgs: mine, joinableOrgs };
 }
 
+function requireFreeAddress(database: AppDatabase, address: string, ignoredId?: string): void {
+  const holder = database.select({ id: orgs.id }).from(orgs).where(eq(orgs.address, address)).get();
+  if (holder && holder.id !== ignoredId) throw new RequestError(409, "address_taken");
+}
+
 export function createOrg(
   database: AppDatabase,
   ownerId: string,
   input: { name: string; address?: string; timezone?: string },
 ): { id: string } {
+  if (input.address) requireFreeAddress(database, input.address);
   const id = randomUUID();
   const now = new Date();
   database.transaction((transaction) => {
-    if (input.address && transaction.select().from(orgs).where(eq(orgs.address, input.address)).get()) {
-      throw new RequestError(409, "address_taken");
-    }
     transaction.insert(orgs).values({ id, ...input, createdAt: now }).run();
     transaction.insert(groups).values({ id: randomUUID(), orgId: id, name: ROOT_GROUP_NAME }).run();
     transaction.insert(orgMembers).values({ orgId: id, userId: ownerId, role: "owner", joinedAt: now }).run();
@@ -112,11 +115,22 @@ export function updateOrg(
   database: AppDatabase,
   access: Access,
   me: SignedInUser,
-  { allowDomainJoin, ...changes }: { name?: string; allowDomainJoin?: boolean; timezone?: string; showsIndividuals?: boolean },
+  { allowDomainJoin, ...changes }: {
+    name?: string;
+    /** Null removes the address. Links that used the old one stop working. */
+    address?: string | null;
+    allowDomainJoin?: boolean;
+    timezone?: string;
+    showsIndividuals?: boolean;
+  },
 ): void {
   access.requireOwner();
   // Owners can only open the org to a domain Google has confirmed they belong to.
   if (allowDomainJoin && !me.hostedDomain) throw new RequestError(400, "no_workspace_domain");
+  if (changes.address) {
+    requireFeature(me, "customAddress");
+    requireFreeAddress(database, changes.address, access.orgId);
+  }
   const allowedDomain =
     allowDomainJoin === undefined ? undefined : allowDomainJoin ? me.hostedDomain : null;
   if ([...Object.values(changes), allowedDomain].every((value) => value === undefined)) return;

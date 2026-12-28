@@ -126,7 +126,25 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await owner.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();
 
+  // Opening it by ID first leaves the old address in the page's memory.
+  const openFromList = async () => {
+    await owner.getByRole("link", { name: "My groups" }).click();
+    await owner.getByRole("cell").getByRole("link", { name: "Acme" }).click();
+  };
+  await openFromList();
   await openTab(owner, "Settings");
+  await owner.getByLabel("Custom address").fill("acme-labs");
+  await owner.getByRole("button", { name: "Save address" }).click();
+  await expect(owner).toHaveURL(/\/groups\/acme-labs\?/);
+  await expect(owner.getByLabel("Custom address")).toHaveValue("acme-labs");
+  await openFromList();
+  await expect(owner).toHaveURL(/\/groups\/acme-labs(\?|$)/);
+  await openTab(owner, "Settings");
+  await owner.getByLabel("Custom address").fill("");
+  await owner.getByRole("button", { name: "Save address" }).click();
+  await expect(owner).toHaveURL(/\/groups\/[0-9a-f-]{36}\?/);
+  await expect(owner.getByLabel("Custom address")).toHaveValue("");
+
   await expect(owner.getByRole("button", { name: "Delete Acme" })).toBeDisabled();
   await owner.getByLabel("Type Acme to confirm").fill("Acme");
   await owner.getByRole("button", { name: "Delete Acme" }).click();

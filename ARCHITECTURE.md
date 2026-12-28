@@ -175,9 +175,9 @@ Google sign-in through Better Auth. In the company deployment, the provider-leve
 
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
-An org can get a custom address when it is created, such as `/groups/acme`. It is unique, never changes, and works in place of the org ID in every org route. Links by ID keep working.
+An org can have a custom address, such as `/groups/acme`, set when creating it or later by an owner. It is unique and works in place of the org ID in every org route. After a change the old address stops working and anyone can take it. Links by ID always work.
 
-`apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the input. Existing addresses keep working.
+`apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the inputs. Existing addresses keep working.
 
 ### Collector
 

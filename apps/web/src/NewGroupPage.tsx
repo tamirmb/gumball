@@ -1,7 +1,6 @@
-import { GROUP_ADDRESS } from "@tokencount/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, ErrorMessage, TextInput } from "./components.js";
+import { AddressInput, Button, ErrorMessage, TextInput } from "./components.js";
 import { Layout } from "./Layout.js";
 import { describeError, useChange, useMe } from "./queries.js";
 
@@ -41,26 +40,7 @@ export function NewGroupPage() {
             Group name
             <TextInput maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
           </label>
-          {me.data?.features.customAddress && (
-            <label className="field">
-              Custom address (optional)
-              <TextInput
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="acme"
-                minLength={GROUP_ADDRESS.minLength}
-                maxLength={GROUP_ADDRESS.maxLength}
-                pattern={GROUP_ADDRESS.pattern}
-                title="Lowercase letters and numbers, with single hyphens between them"
-                value={address}
-                onChange={(event) => setAddress(event.target.value.trim().toLowerCase())}
-              />
-              <small>
-                {window.location.host}/groups/{address || "acme"}. It cannot be changed later.
-              </small>
-            </label>
-          )}
+          {me.data?.features.customAddress && <AddressInput value={address} onChange={setAddress} />}
           <div>
             <Button type="submit" variant="primary" disabled={create.isPending || !name.trim()}>Create</Button>
           </div>

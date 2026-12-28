@@ -1,8 +1,9 @@
 import type { GroupSummary, OrgDetails } from "@tokencount/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Checkbox, DangerZone, ErrorMessage, NameForm, Section, Select, TypeToConfirm } from "./components.js";
+import { useState } from "react";
+import { AddressInput, Button, Checkbox, DangerZone, ErrorMessage, NameForm, Section, Select, TypeToConfirm } from "./components.js";
 import { useFeedback } from "./feedback.js";
-import { describeError, useChange } from "./queries.js";
+import { describeError, useChange, useMe } from "./queries.js";
 import { listBelow } from "./Subgroups.js";
 
 export function NicknameSettings({ org }: { org: OrgDetails }) {
@@ -28,8 +29,37 @@ export function NicknameSettings({ org }: { org: OrgDetails }) {
   );
 }
 
+function AddressSettings({ org }: { org: OrgDetails }) {
+  const navigate = useNavigate();
+  const [address, setAddress] = useState(org.address ?? "");
+  // The page may be open under the old address, which stops working.
+  const change = useChange(() =>
+    navigate({ to: "/groups/$orgId", params: { orgId: address || org.id }, search: { tab: "settings" }, replace: true }),
+  );
+  return (
+    <>
+      <form
+        className="stack-2"
+        style={{ maxWidth: "28rem" }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body: { address: address || null }, message: "Saved" });
+        }}
+      >
+        <AddressInput value={address} onChange={setAddress} />
+        {org.address && address !== org.address && <p className="small">Links with the old address will stop working.</p>}
+        <div>
+          <Button type="submit" disabled={change.isPending || address === (org.address ?? "")}>Save address</Button>
+        </div>
+      </form>
+      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
+    </>
+  );
+}
+
 export function TopLevelSettings({ org }: { org: OrgDetails }) {
   const change = useChange();
+  const me = useMe();
   const update = (body: unknown) => change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body, message: "Saved" });
   return (
     <Section title="Settings">
@@ -41,6 +71,7 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
         disabled={change.isPending}
         onSubmit={(name) => update({ name })}
       />
+      {me.data?.features.customAddress && <AddressSettings org={org} />}
       <div>
         <Checkbox
           checked={org.allowedDomain !== null}

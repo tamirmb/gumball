@@ -79,7 +79,7 @@ export interface GroupSummary {
 export interface OrgDetails {
   id: string;
   name: string;
-  /** Stands in for the ID in links to the group. Chosen when creating it, and never changes. */
+  /** Stands in for the ID in links to the group. Owners can change or remove it. */
   address: string | null;
   role: OrgRole;
   allowedDomain: string | null;

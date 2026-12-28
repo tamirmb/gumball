@@ -80,6 +80,7 @@ export function createOrgRoutes(
       context,
       z.strictObject({
         name: name.optional(),
+        address: address.nullable().optional(),
         allowDomainJoin: z.boolean().optional(),
         timezone: timezone.optional(),
         showsIndividuals: z.boolean().optional(),

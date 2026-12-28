@@ -69,6 +69,7 @@ describe("permissions", () => {
     ["list org members", [200, 200, 200, 200, 404], () => ["GET", "/members"]],
     ["list group members", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/members`]],
     ["rename the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { name: "New" }]],
+    ["change the address", [204, 403, 403, 403, 404], () => ["PATCH", "", { address: "new-acme" }]],
     ["delete the org", [204, 403, 403, 403, 404], () => ["DELETE", "", { name: "Acme" }]],
     ["change an org role", [204, 403, 403, 403, 404], () => ["PATCH", `/members/${idOf("sue")}`, { role: "admin" }]],
     ["remove a member from the org", [204, 204, 403, 403, 404], () => ["DELETE", `/members/${idOf("sue")}`]],
@@ -218,7 +219,25 @@ describe("custom addresses", () => {
     await create("sam", "/orgs/night-owls/invites", { groupId: top!.id });
     expect((await as("sam", "GET", `/orgs/night-owls/groups/${top!.id}/usage?period=all`)).status).toBe(200);
     expect((await as("vic", "GET", "/orgs/night-owls")).status).toBe(404);
-    expect((await as("sam", "PATCH", `/orgs/${id}`, { address: "early-birds" })).status).toBe(400);
+  });
+
+  test("an owner can change and remove an address, which frees the old one", async () => {
+    const { id } = await create("sam", "/orgs", { name: "Owls", address: "owls" });
+    await create("olga", "/orgs", { name: "Larks", address: "larks" });
+    const change = async (address: string | null) => (await as("sam", "PATCH", `/orgs/${id}`, { address })).status;
+
+    expect(await change("larks")).toBe(409);
+    expect(await change("no--good")).toBe(400);
+    expect(await change("owls")).toBe(204);
+    expect(await change("Night-Owls")).toBe(204);
+    expect(await read("sam", "/orgs/night-owls")).toMatchObject({ id, address: "night-owls" });
+    expect((await as("sam", "GET", "/orgs/owls")).status).toBe(404);
+    await create("olga", "/orgs", { name: "Other owls", address: "owls" });
+
+    expect(await change(null)).toBe(204);
+    expect((await as("sam", "GET", "/orgs/night-owls")).status).toBe(404);
+    expect(await read("sam", `/orgs/${id}`)).toMatchObject({ address: null });
+    expect(await change("owls")).toBe(409);
   });
 
   test("an address is optional and belongs to one group", async () => {
@@ -248,6 +267,9 @@ describe("custom addresses", () => {
     expect(await refused.json()).toEqual({ error: "upgrade_required" });
     await create("sam", "/orgs", { name: "Larks" });
     expect((await as("sam", "GET", "/orgs/owls")).status).toBe(200);
+    expect((await as("sam", "PATCH", "/orgs/owls", { address: "new-owls" })).status).toBe(402);
+    expect((await as("sam", "PATCH", "/orgs/owls", { name: "Still owls" })).status).toBe(204);
+    expect((await as("sam", "PATCH", "/orgs/owls", { address: null })).status).toBe(204);
   });
 });
 
