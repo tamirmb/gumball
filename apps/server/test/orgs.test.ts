@@ -240,6 +240,13 @@ describe("custom addresses", () => {
     expect(await change("owls")).toBe(409);
   });
 
+  test("a group ID is a cuid, which is too long to be taken as an address", async () => {
+    for (const id of [orgId, root, engineering]) {
+      expect(id).toMatch(/^[a-z][a-z0-9]{23}$/);
+      expect((await as("olga", "POST", "/orgs", { name: "Copy", address: id })).status).toBe(400);
+    }
+  });
+
   test("an address is optional and belongs to one group", async () => {
     expect(await read("sam", `/orgs/${orgId}`)).toMatchObject({ address: null });
     await create("sam", "/orgs", { name: "First", address: "owls" });
@@ -249,7 +256,7 @@ describe("custom addresses", () => {
     expect((await read<Me>("olga", "/me")).orgs).toEqual([]);
   });
 
-  test.each(["", "ab", "a".repeat(31), "-owls", "owls-", "night--owls", "night owls", "night/owls", "öwls"])(
+  test.each(["", "ab", "a".repeat(21), "-owls", "owls-", "night--owls", "night owls", "night/owls", "öwls"])(
     "%j is not a valid address",
     async (address) => {
       expect((await as("sam", "POST", "/orgs", { name: "Owls", address })).status).toBe(400);

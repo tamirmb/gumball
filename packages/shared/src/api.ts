@@ -47,9 +47,9 @@ export type GroupRole = "admin" | "member";
 
 /**
  * What a group's custom address may look like. The length keeps it shorter than
- * a group ID, so an address can never be mistaken for another group's ID.
+ * a group ID (24 characters), so an address can never be mistaken for another group's ID.
  */
-export const GROUP_ADDRESS = { pattern: "[a-z0-9]+(-[a-z0-9]+)*", minLength: 3, maxLength: 30 };
+export const GROUP_ADDRESS = { pattern: "[a-z0-9]+(-[a-z0-9]+)*", minLength: 3, maxLength: 20 };
 
 /** Extras this person has. Each one could need a paid plan one day. */
 export interface Features {

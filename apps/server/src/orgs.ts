@@ -1,6 +1,7 @@
 // Changes to orgs, groups, members and invites. Every function that acts inside
 // an org takes an Access, so nothing here runs without a permission check.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createId } from "@paralleldrive/cuid2";
 import type {
   GroupMember,
   GroupRole,
@@ -59,11 +60,11 @@ export function createOrg(
   input: { name: string; address?: string; timezone?: string },
 ): { id: string } {
   if (input.address) requireFreeAddress(database, input.address);
-  const id = randomUUID();
+  const id = createId();
   const now = new Date();
   database.transaction((transaction) => {
     transaction.insert(orgs).values({ id, ...input, createdAt: now }).run();
-    transaction.insert(groups).values({ id: randomUUID(), orgId: id, name: ROOT_GROUP_NAME }).run();
+    transaction.insert(groups).values({ id: createId(), orgId: id, name: ROOT_GROUP_NAME }).run();
     transaction.insert(orgMembers).values({ orgId: id, userId: ownerId, role: "owner", joinedAt: now }).run();
   });
   return { id };
@@ -258,7 +259,7 @@ export function createGroup(
 ): { id: string } {
   access.managedGroup(input.parentId);
   requireFreeName(access, input.parentId, input.name);
-  const id = randomUUID();
+  const id = createId();
   database.insert(groups).values({ id, orgId: access.orgId, ...input }).run();
   return { id };
 }

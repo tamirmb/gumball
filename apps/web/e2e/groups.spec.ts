@@ -142,7 +142,7 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await openTab(owner, "Settings");
   await owner.getByLabel("Custom address").fill("");
   await owner.getByRole("button", { name: "Save address" }).click();
-  await expect(owner).toHaveURL(/\/groups\/[0-9a-f-]{36}\?/);
+  await expect(owner).toHaveURL(/\/groups\/[a-z0-9]{24}\?/);
   await expect(owner.getByLabel("Custom address")).toHaveValue("");
 
   await expect(owner.getByRole("button", { name: "Delete Acme" })).toBeDisabled();
