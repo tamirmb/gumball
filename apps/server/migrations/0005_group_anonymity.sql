@@ -1,0 +1,1 @@
+ALTER TABLE `groups` ADD `anonymizes_people` integer DEFAULT false NOT NULL;

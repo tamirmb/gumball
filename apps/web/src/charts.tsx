@@ -1,11 +1,11 @@
 // Charts made of counted dots. The value is always printed too, so no chart relies on its shape alone.
-import type { GroupUsage, UsageTotals } from "@tokencount/shared";
+import type { GroupOverview, UsageTotals } from "@tokencount/shared";
 import { useState, type ReactNode } from "react";
 import { Table } from "./components.js";
 import { formatCount, formatShare, formatTick, formatTokens, formatUsage, valueOf } from "./format.js";
 import type { Metric } from "./groupView.js";
 
-type Trend = GroupUsage["trend"];
+type Trend = GroupOverview["trend"];
 type TrendPoint = Trend["points"][number];
 
 /** Rounds up to 1, 2, 2.5 or 5 times a power of ten, so the axis has clean numbers. */
@@ -25,8 +25,7 @@ function formatStep(step: string, unit: Trend["unit"], isLong = false): string {
   return new Date(day!).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 }
 
-const describePoint = (point: TrendPoint, metric: Metric) =>
-  point.usage ? formatUsage(point.usage, metric) : "Hidden: fewer than 3 people active";
+const describePoint = (point: TrendPoint, metric: Metric) => formatUsage(point.usage, metric);
 
 /** Next to the chosen column, on the side with more room. */
 function placeTip(index: number, count: number) {
@@ -37,7 +36,7 @@ function placeTip(index: number, count: number) {
 export function TrendChart({ trend, metric, title }: { trend: Trend; metric: Metric; title: string }) {
   const [selected, setSelected] = useState<number>();
   const { points, unit } = trend;
-  const valueAt = (point: TrendPoint) => (point.usage ? valueOf(point.usage, metric) : 0);
+  const valueAt = (point: TrendPoint) => valueOf(point.usage, metric);
   const peak = points.reduce((best, point) => (valueAt(point) > valueAt(best) ? point : best));
   const ceiling = niceCeiling(valueAt(peak));
   const labelEvery = Math.ceil(points.length / 6);
@@ -65,11 +64,7 @@ export function TrendChart({ trend, metric, title }: { trend: Trend; metric: Met
                 onFocus={() => setSelected(index)}
                 onBlur={() => setSelected(undefined)}
               >
-                {entry.usage ? (
-                  <span style={{ height: `${(valueAt(entry) / ceiling) * 100}%`, minHeight: valueAt(entry) > 0 ? 2 : 0 }} />
-                ) : (
-                  <span className="hidden" />
-                )}
+                <span style={{ height: `${(valueAt(entry) / ceiling) * 100}%`, minHeight: valueAt(entry) > 0 ? 2 : 0 }} />
               </button>
             ))}
           </div>

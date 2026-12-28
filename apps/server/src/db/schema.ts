@@ -115,6 +115,8 @@ export const groups = sqliteTable(
     parentId: text("parent_id"),
     name: text("name").notNull(),
     allowSelfJoin: integer("allow_self_join", { mode: "boolean" }).notNull().default(false),
+    /** Hides names on the leaderboard from members here and in every group below. Managers still see them. */
+    anonymizesPeople: integer("anonymizes_people", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     uniqueIndex("groups_org_id_id_idx").on(table.orgId, table.id),

@@ -66,8 +66,9 @@ describe("permissions", () => {
   const everyone = ["sam", "ada", "eli", "vic", "olga"] as const;
   const cases: [string, number[], () => [string, string, unknown?]][] = [
     ["view the org", [200, 200, 200, 200, 404], () => ["GET", ""]],
-    ["list org members", [200, 200, 200, 200, 404], () => ["GET", "/members"]],
-    ["list group members", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/members`]],
+    ["list org members", [200, 200, 200, 403, 404], () => ["GET", "/members"]],
+    ["list group members", [200, 200, 403, 403, 404], () => ["GET", `/groups/${sales}/members`]],
+    ["list Vision members", [200, 200, 200, 403, 404], () => ["GET", `/groups/${vision}/members`]],
     ["rename the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { name: "New" }]],
     ["change the address", [204, 403, 403, 403, 404], () => ["PATCH", "", { address: "new-acme" }]],
     ["delete the org", [204, 403, 403, 403, 404], () => ["DELETE", "", { name: "Acme" }]],
@@ -92,6 +93,8 @@ describe("permissions", () => {
     ["invite to Sales", [201, 201, 403, 403, 404], () => ["POST", "/invites", { groupId: sales }]],
     ["see the usage of a group they are not in", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/usage?period=all`]],
     ["hide individuals", [204, 403, 403, 403, 404], () => ["PATCH", "", { showsIndividuals: false }]],
+    ["hide names in the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { anonymizesPeople: true }]],
+    ["hide names in Vision", [204, 204, 204, 403, 404], () => ["PATCH", `/groups/${vision}`, { anonymizesPeople: true }]],
     ["choose their own nickname", [204, 204, 204, 204, 404], () => ["PUT", "/nickname", { nickname: "Ghost" }]],
     ["join a closed group", [403, 403, 403, 403, 404], () => ["POST", `/groups/${sales}/join`]],
   ];
@@ -125,11 +128,10 @@ describe("permissions", () => {
     }
   });
 
-  test("only managers see emails and who is sharing", async () => {
-    const seenBy = async (person: string) => (await read<OrgMember[]>(person, `/orgs/${orgId}/members`))[0]!;
-    expect(await seenBy("eli")).toHaveProperty("email");
-    expect(await seenBy("vic")).not.toHaveProperty("email");
-    expect(await seenBy("vic")).not.toHaveProperty("isSharing");
+  test("managers see emails and who is sharing", async () => {
+    const [person] = await read<OrgMember[]>("eli", `/orgs/${orgId}/members`);
+    expect(person).toHaveProperty("email");
+    expect(person).toHaveProperty("isSharing");
   });
 
   test("only listed people can create orgs", async () => {

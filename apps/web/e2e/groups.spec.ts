@@ -49,10 +49,10 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(member.getByText("Acme and its subgroup Vision")).toBeVisible();
   await member.getByRole("button", { name: "Join Acme" }).click();
   await expect(member.getByText("You are not sharing any usage with Acme yet.")).toBeVisible();
-  await openTab(member, "People");
-  await expect(member.getByRole("button", { name: "Create invite link" })).toHaveCount(0);
-  await expect(member.getByText("sam@example.com")).toHaveCount(0);
+  // Members only get the leaderboard, and settings for themselves.
+  await expect(member.getByRole("navigation", { name: "Group pages" }).getByRole("link")).toHaveText(["Leaderboard", "Settings"]);
   await openTab(member, "Settings");
+  await expect(member.getByRole("row", { name: /Vision/ })).toContainText("Member");
   await expect(member.getByLabel("Group name")).toHaveCount(0);
   await member.getByLabel("Nickname").fill("Night Owl");
   await member.getByRole("button", { name: "Save" }).click();
@@ -108,6 +108,15 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await expect(owner.getByRole("row", { name: /Sam/ })).toContainText("Not yet");
   await expect(owner.getByRole("row", { name: /Engineering/ })).toContainText("1");
 
+  await openTab(owner, "Settings");
+  const hideNames = owner.getByLabel("Hide names on leaderboards from members, here and in every subgroup");
+  await hideNames.click();
+  await expect(hideNames).toBeChecked();
+  await member.goto("/groups/acme-inc");
+  await expect(member.getByText("This group hides names from members.")).toBeVisible();
+  await expect(member.getByRole("row", { name: /Alex/ })).toContainText("You");
+  await openTab(owner, "People");
+
   await member.goto("/");
   await member.getByLabel("Acme").selectOption("Not shared");
   await member.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
@@ -122,6 +131,9 @@ test("an owner sets up subgroups, invites someone, and they choose what to share
   await subgroups.getByRole("link", { name: "Engineering" }).click();
   await subgroups.getByRole("link", { name: "Vision" }).click();
   await openTab(owner, "Settings");
+  const inherited = owner.getByLabel("Names are hidden from members, because a group above this one hides them");
+  await expect(inherited).toBeChecked();
+  await expect(inherited).toBeDisabled();
   await owner.getByRole("button", { name: "Delete Vision" }).click();
   await owner.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(owner.getByRole("heading", { name: "Acme" })).toBeVisible();

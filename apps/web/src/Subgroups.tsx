@@ -1,7 +1,7 @@
 import type { GroupSummary } from "@tokencount/shared";
 import { Link } from "@tanstack/react-router";
 import { Button, ErrorMessage, NameForm, Section, Table, Tag } from "./components.js";
-import { describeError, useChange } from "./queries.js";
+import { describeError, useChange, useSession } from "./queries.js";
 
 export interface TreeEntry {
   group: GroupSummary;
@@ -25,6 +25,7 @@ export function Subgroups({
   parent: GroupSummary;
 }) {
   const change = useChange();
+  const myId = useSession().data?.user.id;
   const entries = listBelow(groups, parent.id);
   if (entries.length === 0 && !parent.canManage) return null;
   return (
@@ -45,7 +46,8 @@ export function Subgroups({
               </Link>,
               group.myRole && <Tag>{group.myRole === "admin" ? "Admin" : "Member"}</Tag>,
               group.memberCount,
-              group.allowSelfJoin && !group.myRole && (
+              // Members also leave here, because only managers see a group's people.
+              group.allowSelfJoin && !group.myRole ? (
                 <Button
                   isSmall
                   disabled={change.isPending}
@@ -53,7 +55,15 @@ export function Subgroups({
                 >
                   Join
                 </Button>
-              ),
+              ) : group.allowSelfJoin && group.myRole === "member" && !group.canManage && myId ? (
+                <Button
+                  isSmall
+                  disabled={change.isPending}
+                  onClick={() => change.mutate({ method: "DELETE", path: `/orgs/${orgId}/groups/${group.id}/members/${myId}` })}
+                >
+                  Leave
+                </Button>
+              ) : null,
             ],
           }))}
         />

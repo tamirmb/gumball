@@ -1,5 +1,5 @@
 // The numbers behind a group's leaderboard and overview.
-import { totalTokens, type GroupUsage, type SubgroupUsage, type UsageQuery, type UsageTotals } from "@tokencount/shared";
+import { totalTokens, type GroupOverview, type GroupUsage, type SubgroupUsage, type UsageQuery, type UsageTotals } from "@tokencount/shared";
 import { and, countDistinct, desc, eq, gt, gte, inArray, lt, sum } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { loadGroupPeople, type Access } from "./access.js";
@@ -85,6 +85,12 @@ function selectUsage(database: AppDatabase, access: Access, groupId: string, que
   return { timezone, showsIndividuals, peopleIn, people, start, end, isInPeriod, isIncluded };
 }
 
+/** Whether this group, or any group above it, hides names on its leaderboard. */
+function isAnonymized(access: Access, groupId: string): boolean {
+  const group = access.group(groupId);
+  return group.anonymizesPeople || (group.parentId !== null && isAnonymized(access, group.parentId));
+}
+
 export function describeGroupUsage(database: AppDatabase, access: Access, groupId: string, query: UsageQuery): GroupUsage {
   const now = new Date();
   const canManage = access.canManage(groupId);
@@ -95,17 +101,6 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
     .select({ userId: usageBuckets.userId, ...counts })
     .from(usageBuckets).innerJoin(deviceShares, isShared).where(isIncluded)
     .groupBy(usageBuckets.userId, usageBuckets.model, usageBuckets.speed)
-    .all();
-  const byApp = database
-    .select({ entrypoint: usageBuckets.entrypoint, ...counts })
-    .from(usageBuckets).innerJoin(deviceShares, isShared).where(isIncluded)
-    .groupBy(usageBuckets.entrypoint, usageBuckets.model, usageBuckets.speed)
-    .all();
-  const byHour = database
-    .select({ hour: usageBuckets.hour, ...counts })
-    .from(usageBuckets).innerJoin(deviceShares, isShared).where(isIncluded)
-    .groupBy(usageBuckets.hour, usageBuckets.model, usageBuckets.speed)
-    .orderBy(usageBuckets.hour)
     .all();
   const activeHours = database
     .selectDistinct({ userId: usageBuckets.userId, hour: usageBuckets.hour })
@@ -131,6 +126,7 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
     activeDays.set(userId, days.add(localDay(hour, timezone)));
   }
   const areIndividualsHidden = !showsIndividuals && !canManage;
+  const arePeopleAnonymous = !canManage && isAnonymized(access, groupId);
   const isTooFew = (active: number) => areIndividualsHidden && active > 0 && active < SMALLEST_VISIBLE_CROWD;
 
   const summarize = (id: string | null, name: string | null, members: Set<string>): SubgroupUsage => {
@@ -154,49 +150,63 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
     if (remaining.size > 0) subgroups.push(summarize(null, null, remaining));
   }
 
-  const summary = summarize(groupId, null, people);
-  const isSingleDay = "period" in query ? query.period === "today" : query.from === query.to;
-  const last = end && end < now ? new Date(end.getTime() - 1) : now;
-  const trend = createTrend(isSingleDay, start ?? byHour[0]?.hour ?? now, last, timezone);
-  const usageByStep = addUpBy(byHour, ({ hour }) => trend.stepOf(hour));
-  const activeByStep = Map.groupBy(activeHours, ({ hour }) => trend.stepOf(hour));
-  const isHidden = summary.usage === null;
   const areFiltersHidden = isTooFew(new Set(available.map(({ userId }) => userId)).size);
   const optionsFrom = (names: string[]) => (areFiltersHidden ? [] : [...new Set(names)].sort());
   return {
     timezone,
     areIndividualsHidden,
-    memberCount: people.size,
-    sharingPeople: database
-      .selectDistinct({ userId: deviceShares.userId })
-      .from(deviceShares)
-      .where(eq(deviceShares.orgId, access.orgId))
-      .all()
-      .filter(({ userId }) => people.has(userId)).length,
-    activePeople: summary.activePeople,
-    sessions: summary.sessions,
-    usage: summary.usage,
+    arePeopleAnonymous,
     people: areIndividualsHidden ? [] : listPeople(),
     subgroups,
-    trend: {
-      unit: trend.unit,
-      points: isHidden
-        ? []
-        : trend.steps.map((step) => {
-            const activePeople = new Set(activeByStep.get(step)?.map(({ userId }) => userId)).size;
-            return { step, activePeople, usage: isTooFew(activePeople) ? null : (usageByStep.get(step) ?? addUp([])) };
-          }),
-    },
-    models: isHidden
-      ? []
-      : named(addUpBy(byPerson, ({ model, speed }) => (speed === "standard" ? model : `${model} (${speed})`))),
-    apps: isHidden ? [] : named(addUpBy(byApp, ({ entrypoint }) => entrypoint)),
     filters: {
       models: optionsFrom(available.map(({ model }) => model)),
       apps: optionsFrom(available.map(({ entrypoint }) => entrypoint)),
     },
+    overview: canManage ? describeOverview() : null,
     unusualHours: canManage ? listUnusualHours() : [],
   };
+
+  /** Totals for the whole group. Only for its managers, so nothing in it needs hiding. */
+  function describeOverview(): GroupOverview {
+    const byApp = database
+      .select({ entrypoint: usageBuckets.entrypoint, ...counts })
+      .from(usageBuckets).innerJoin(deviceShares, isShared).where(isIncluded)
+      .groupBy(usageBuckets.entrypoint, usageBuckets.model, usageBuckets.speed)
+      .all();
+    const byHour = database
+      .select({ hour: usageBuckets.hour, ...counts })
+      .from(usageBuckets).innerJoin(deviceShares, isShared).where(isIncluded)
+      .groupBy(usageBuckets.hour, usageBuckets.model, usageBuckets.speed)
+      .orderBy(usageBuckets.hour)
+      .all();
+    const isSingleDay = "period" in query ? query.period === "today" : query.from === query.to;
+    const last = end && end < now ? new Date(end.getTime() - 1) : now;
+    const trend = createTrend(isSingleDay, start ?? byHour[0]?.hour ?? now, last, timezone);
+    const usageByStep = addUpBy(byHour, ({ hour }) => trend.stepOf(hour));
+    const activeByStep = Map.groupBy(activeHours, ({ hour }) => trend.stepOf(hour));
+    return {
+      memberCount: people.size,
+      sharingPeople: database
+        .selectDistinct({ userId: deviceShares.userId })
+        .from(deviceShares)
+        .where(eq(deviceShares.orgId, access.orgId))
+        .all()
+        .filter(({ userId }) => people.has(userId)).length,
+      activePeople: [...people].filter((userId) => activeDays.has(userId)).length,
+      sessions: [...people].reduce((count, userId) => count + (sessions.get(userId) ?? 0), 0),
+      usage: addUp(byPerson),
+      trend: {
+        unit: trend.unit,
+        points: trend.steps.map((step) => ({
+          step,
+          activePeople: new Set(activeByStep.get(step)?.map(({ userId }) => userId)).size,
+          usage: usageByStep.get(step) ?? addUp([]),
+        })),
+      },
+      models: named(addUpBy(byPerson, ({ model, speed }) => (speed === "standard" ? model : `${model} (${speed})`))),
+      apps: named(addUpBy(byApp, ({ entrypoint }) => entrypoint)),
+    };
+  }
 
   /** Ignores the model and app filters, because they would make the numbers look smaller. */
   function listUnusualHours(): GroupUsage["unusualHours"] {
@@ -231,7 +241,7 @@ export function describeGroupUsage(database: AppDatabase, access: Access, groupI
       const isMe = userId === access.userId;
       // No user ID here: it would let anyone look up who is behind a nickname.
       return {
-        name: nickname && !canManage && !isMe ? nickname : name,
+        name: canManage || isMe ? name : arePeopleAnonymous ? "Anonymous" : (nickname ?? name),
         nickname: canManage || isMe ? nickname : null,
         isMe,
         activeDays: activeDays.get(userId)?.size ?? 0,

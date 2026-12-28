@@ -79,7 +79,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - **Time windows:** today, this week, this month, last 30 days or all time, in the group's timezone. Or any range of days.
   - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
   - **Ranking modes:** individual ranking, and ranking by subgroup (department against department).
-- **Overview on every group page:**
+- **Overview on every group page, for the people who manage it:**
   - totals and trend over time
   - adoption: active users out of members, per day and per week
   - entrypoint mix and model mix
@@ -90,6 +90,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - sharing starts at approval, with a checkbox to include the previous 30 days
   - optional nickname, shown to members instead of the real name
   - a setting on the top-level group for whether members see individual rows or only totals (managers always see individuals)
+  - a setting on any group to show members "Anonymous" instead of names on its leaderboard and those of its subgroups (managers and the person themselves still see names)
 - **Admin reporting:** CSV export.
 - **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates and future timestamps.
 - **Account controls:** data export, and deletion of devices, accounts and data.

@@ -11,7 +11,7 @@ import type {
   OrgMember,
   OrgRole,
 } from "@tokencount/shared";
-import { and, count, eq, gt, ne, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { loadGroupPeople, withDescendants, type Access, type Group } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
 import { deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "./db/schema.js";
@@ -107,6 +107,7 @@ export function describeOrg(database: AppDatabase, access: Access): OrgDetails {
         // The root group stands for the whole org, so it carries the org's name.
         name: group.parentId === null ? org.name : group.name,
         allowSelfJoin: group.allowSelfJoin,
+        anonymizesPeople: group.anonymizesPeople,
         memberCount: peopleIn(group).size,
         myRole: access.groupRoles.get(group.id) ?? null,
         canManage: access.canManage(group.id),
@@ -119,13 +120,14 @@ export function updateOrg(
   database: AppDatabase,
   access: Access,
   me: SignedInUser,
-  { allowDomainJoin, ...changes }: {
+  { allowDomainJoin, anonymizesPeople, ...changes }: {
     name?: string;
     /** Null removes the address. Links that used the old one stop working. */
     address?: string | null;
     allowDomainJoin?: boolean;
     timezone?: string;
     showsIndividuals?: boolean;
+    anonymizesPeople?: boolean;
   },
 ): void {
   access.requireOwner();
@@ -137,6 +139,10 @@ export function updateOrg(
   }
   const allowedDomain =
     allowDomainJoin === undefined ? undefined : allowDomainJoin ? me.hostedDomain : null;
+  // Stored on the root group, like the setting of any other group.
+  if (anonymizesPeople !== undefined) {
+    database.update(groups).set({ anonymizesPeople }).where(and(eq(groups.orgId, access.orgId), isNull(groups.parentId))).run();
+  }
   if ([...Object.values(changes), allowedDomain].every((value) => value === undefined)) return;
   database.update(orgs).set({ ...changes, allowedDomain }).where(eq(orgs.id, access.orgId)).run();
 }
@@ -154,7 +160,9 @@ export function deleteOrg(database: AppDatabase, access: Access, confirmedName: 
 
 // ---- Org members
 
+/** Only for people who manage at least one group, who need it to add people to their groups. */
 export function listOrgMembers(database: AppDatabase, access: Access): OrgMember[] {
+  if (!access.managesAnyGroup) throw forbidden();
   const members = database
     .select({
       userId: user.id,
@@ -171,9 +179,7 @@ export function listOrgMembers(database: AppDatabase, access: Access): OrgMember
     .where(eq(orgMembers.orgId, access.orgId))
     .orderBy(user.name)
     .all();
-  return members.map(({ email, isSharing, ...member }) =>
-    access.managesAnyGroup ? { ...member, email, isSharing: Boolean(isSharing) } : member,
-  );
+  return members.map(({ isSharing, ...member }) => ({ ...member, isSharing: Boolean(isSharing) }));
 }
 
 function orgRoleOf(database: AppDatabase, orgId: string, userId: string): OrgRole {
@@ -271,7 +277,7 @@ export function updateGroup(
   database: AppDatabase,
   access: Access,
   groupId: string,
-  changes: { name?: string; allowSelfJoin?: boolean; parentId?: string },
+  changes: { name?: string; allowSelfJoin?: boolean; anonymizesPeople?: boolean; parentId?: string },
 ): void {
   const group = access.managedGroup(groupId);
   requireNotRoot(group);
@@ -288,7 +294,12 @@ export function updateGroup(
   requireFreeName(access, parentId, name, groupId);
   database
     .update(groups)
-    .set({ name, parentId, allowSelfJoin: changes.allowSelfJoin ?? group.allowSelfJoin })
+    .set({
+      name,
+      parentId,
+      allowSelfJoin: changes.allowSelfJoin ?? group.allowSelfJoin,
+      anonymizesPeople: changes.anonymizesPeople ?? group.anonymizesPeople,
+    })
     .where(eq(groups.id, groupId))
     .run();
 }
@@ -305,7 +316,7 @@ export function deleteGroup(database: AppDatabase, access: Access, groupId: stri
 }
 
 export function listGroupMembers(database: AppDatabase, access: Access, groupId: string): GroupMember[] {
-  requireNotRoot(access.group(groupId));
+  requireNotRoot(access.managedGroup(groupId));
   return database
     .select({ userId: user.id, name: user.name, role: groupMembers.role })
     .from(groupMembers)

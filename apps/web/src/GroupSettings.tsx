@@ -57,9 +57,16 @@ function AddressSettings({ org }: { org: OrgDetails }) {
   );
 }
 
+/** True when a group above this one already hides names, so this group's own setting does not matter. */
+function isAnonymizedAbove(org: OrgDetails, group: GroupSummary): boolean {
+  const parent = org.groups.find(({ id }) => id === group.parentId);
+  return parent !== undefined && (parent.anonymizesPeople || isAnonymizedAbove(org, parent));
+}
+
 export function TopLevelSettings({ org }: { org: OrgDetails }) {
   const change = useChange();
   const me = useMe();
+  const root = org.groups.find(({ parentId }) => parentId === null)!;
   const update = (body: unknown) => change.mutate({ method: "PATCH", path: `/orgs/${org.id}`, body, message: "Saved" });
   return (
     <Section title="Settings">
@@ -88,6 +95,13 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
           onChange={(event) => update({ showsIndividuals: event.target.checked })}
         >
           Members can see each person's usage
+        </Checkbox>
+        <Checkbox
+          checked={root.anonymizesPeople}
+          disabled={change.isPending}
+          onChange={(event) => update({ anonymizesPeople: event.target.checked })}
+        >
+          Hide names on leaderboards from members, here and in every subgroup
         </Checkbox>
       </div>
       <label className="field" style={{ maxWidth: "28rem" }}>
@@ -159,6 +173,15 @@ export function SubgroupSettings({ org, group }: { org: OrgDetails; group: Group
           onChange={(event) => update({ allowSelfJoin: event.target.checked })}
         >
           Anyone in {org.name} can join this subgroup
+        </Checkbox>
+        <Checkbox
+          checked={group.anonymizesPeople || isAnonymizedAbove(org, group)}
+          disabled={change.isPending || isAnonymizedAbove(org, group)}
+          onChange={(event) => update({ anonymizesPeople: event.target.checked })}
+        >
+          {isAnonymizedAbove(org, group)
+            ? "Names are hidden from members, because a group above this one hides them"
+            : "Hide names on the leaderboard from members, here and in every subgroup"}
         </Checkbox>
         {root.canManage && (
           <label className="field" style={{ maxWidth: "28rem" }}>

@@ -30,7 +30,7 @@ export function SignInPage() {
       {import.meta.env.DEV && (
         <p className="small">
           Local test users:{" "}
-          {["Sam", "Alex", "Riley"].map((person) => (
+          {["Sam", "Alex", "Riley", "Dev"].map((person) => (
             <a
               key={person}
               style={{ marginLeft: 8 }}

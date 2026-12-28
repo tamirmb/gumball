@@ -52,14 +52,15 @@ export function Leaderboard({
 }) {
   const isByPeople = ranking === "people";
   if (isByPeople && usage.areIndividualsHidden) {
-    const overview = { ...view, tab: "overview" } as const;
+    const bySubgroups = { ...view, rank: "subgroups" } as const;
     return (
       <Empty icon="hidden" title="Only managers can see each person's usage here">
-        <p>The overview shows the group as a whole.</p>
-        {groupId ? (
-          <Link className="btn" to="/groups/$orgId/$groupId" params={{ orgId, groupId }} search={overview}>Open the overview</Link>
-        ) : (
-          <Link className="btn" to="/groups/$orgId" params={{ orgId }} search={overview}>Open the overview</Link>
+        {usage.subgroups.length > 0 && (
+          groupId ? (
+            <Link className="btn" to="/groups/$orgId/$groupId" params={{ orgId, groupId }} search={bySubgroups}>Rank subgroups</Link>
+          ) : (
+            <Link className="btn" to="/groups/$orgId" params={{ orgId }} search={bySubgroups}>Rank subgroups</Link>
+          )
         )}
       </Empty>
     );
@@ -122,6 +123,9 @@ export function Leaderboard({
           ],
         }))}
       />
+      {isByPeople && usage.arePeopleAnonymous && (
+        <p className="small muted">This group hides names from members. People who manage it still see them.</p>
+      )}
       {!isByPeople && (
         <p className="small muted">
           Someone in two subgroups counts toward both.

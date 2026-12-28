@@ -133,8 +133,8 @@ function Usage({ orgId, group, hasSubgroups, view, onChange }: {
         {usage.data && (
           // While another period loads, the previous numbers stay visible but faded.
           <div className={usage.isPlaceholderData ? "stack-2 stale" : "stack-2"} style={{ marginTop: 28 }}>
-            {isOverview ? (
-              <Overview data={usage.data} metric={metric} />
+            {isOverview && usage.data.overview ? (
+              <Overview data={usage.data.overview} metric={metric} />
             ) : (
               <Leaderboard
                 orgId={orgId}
@@ -172,6 +172,8 @@ function Settings({ org, group }: { org: OrgDetails; group: GroupSummary }) {
   return (
     <>
       {isTopLevel && <NicknameSettings org={org} />}
+      {/* Managers find subgroups under People, which members do not have. */}
+      {isTopLevel && !group.canManage && <Subgroups orgId={org.id} groups={org.groups} parent={group} />}
       {isTopLevel && org.role === "owner" && <TopLevelSettings org={org} />}
       {isTopLevel && org.role === "owner" && <DeleteTopLevelGroup org={org} />}
       {!isTopLevel && <SubgroupSettings org={org} group={group} />}
@@ -206,8 +208,11 @@ export function GroupPage() {
   const isTopLevel = group.parentId === null;
   const children = groups.filter(({ parentId }) => parentId === group.id);
   const isSharing = devices.data?.some((device) => device.sharedWith.some((share) => share.orgId === org.data.id));
-  const hasSettings = isTopLevel || group.canManage;
-  const tabs = (Object.keys(TAB_NAMES) as Tab[]).filter((name) => name !== "settings" || hasSettings);
+  // Members get the leaderboard, and settings for themselves on the top-level group.
+  const isAllowed: Record<Tab, boolean> = {
+    leaderboard: true, overview: group.canManage, people: group.canManage, settings: isTopLevel || group.canManage,
+  };
+  const tabs = (Object.keys(TAB_NAMES) as Tab[]).filter((name) => isAllowed[name]);
   const tab = tabs.find((name) => name === view.tab) ?? DEFAULT_VIEW.tab;
   const change = (changes: GroupView) => {
     const search = readView({ ...view, ...changes });

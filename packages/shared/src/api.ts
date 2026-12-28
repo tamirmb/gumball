@@ -70,6 +70,8 @@ export interface GroupSummary {
   parentId: string | null;
   name: string;
   allowSelfJoin: boolean;
+  /** Set on this group itself. A group above it can also hide names here. */
+  anonymizesPeople: boolean;
   /** Counts people in subgroups too, each person once. */
   memberCount: number;
   myRole: GroupRole | null;
@@ -94,9 +96,8 @@ export interface OrgMember {
   userId: string;
   name: string;
   role: OrgRole;
-  /** Only present for viewers who manage at least one group. */
-  email?: string;
-  isSharing?: boolean;
+  email: string;
+  isSharing: boolean;
 }
 
 export interface GroupMember {
@@ -146,7 +147,10 @@ export interface UsageTotals {
 }
 
 export interface PersonUsage {
-  /** The nickname, if this person has one and the viewer does not manage the group. */
+  /**
+   * The nickname, if this person has one and the viewer does not manage the group,
+   * or "Anonymous" when the group hides names from this viewer.
+   */
   name: string;
   /** Only present for managers and the person themselves. */
   nickname: string | null;
@@ -167,26 +171,34 @@ export interface SubgroupUsage {
   usage: UsageTotals | null;
 }
 
+/** The whole group's totals, trend and mix. Only for people who manage the group. */
+export interface GroupOverview {
+  memberCount: number;
+  sharingPeople: number;
+  activePeople: number;
+  sessions: number;
+  usage: UsageTotals;
+  trend: {
+    unit: "hour" | "day" | "month";
+    /** Steps are local times, such as "2026-12-28 15", "2026-12-28" or "2026-12". */
+    points: { step: string; activePeople: number; usage: UsageTotals }[];
+  };
+  models: { name: string; usage: UsageTotals }[];
+  apps: { name: string; usage: UsageTotals }[];
+}
+
 export interface GroupUsage {
   timezone: string;
   /** True when this viewer may not see each person's usage. */
   areIndividualsHidden: boolean;
-  memberCount: number;
-  sharingPeople: number;
-  activePeople: number;
-  sessions: number | null;
-  usage: UsageTotals | null;
+  /** True when this viewer sees "Anonymous" in place of everyone else's name. */
+  arePeopleAnonymous: boolean;
   people: PersonUsage[];
   /** Someone in two subgroups counts toward both. */
   subgroups: SubgroupUsage[];
-  trend: {
-    unit: "hour" | "day" | "month";
-    /** Steps are local times, such as "2026-12-28 15", "2026-12-28" or "2026-12". */
-    points: { step: string; activePeople: number; usage: UsageTotals | null }[];
-  };
-  models: { name: string; usage: UsageTotals }[];
-  apps: { name: string; usage: UsageTotals }[];
   /** What the period can be filtered by, whatever filter is active now. */
   filters: { models: string[]; apps: string[] };
+  /** Null for viewers who do not manage the group. */
+  overview: GroupOverview | null;
   unusualHours: UnusualHour[];
 }

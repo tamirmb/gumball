@@ -18,7 +18,7 @@ Locally, use `pnpm collector` wherever the site says `tokencount`.
 
 `install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook points at this folder, so run `pnpm collector uninstall-hook` before moving or deleting it. `pnpm collector status` shows when it last ran. Where Claude Code hooks are blocked, `install-schedule` syncs every hour instead (macOS and Linux).
 
-The sign-in page offers three local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
+The sign-in page offers four local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
 
 ## Checks
 

@@ -194,7 +194,8 @@ A device token can only upload usage and read its own sync status. It is stored 
 |---|---|---|---|---|
 | Manage top-level settings and admins, delete the top-level group | Yes | No | No | No |
 | Manage subgroups, invites and members | Yes | Yes | Own group and below | No |
-| See leaderboards and overviews | Yes | Yes | Yes | Yes |
+| See leaderboards | Yes | Yes | Yes | Yes |
+| See overviews and member lists | Yes | Yes | Own group and below | No |
 | See named individuals | Yes | Yes | Own group and below | If the top-level group allows it |
 
 Finer rules:
@@ -202,19 +203,21 @@ Finer rules:
 - Only org admins move groups. Deleting a group requires managing its parent, so group admins cannot delete their own. A subgroup with subgroups of its own must be emptied first.
 - Deleting a top-level group takes its subgroups, invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
 - Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
-- Everyone in an org sees its groups and people's names. Only people who manage a group see emails and who is sharing.
+- Everyone in an org sees its groups and the names on leaderboards. Only people who manage a group see its overview, its member list, emails and who is sharing. Members join and leave self-join subgroups from the top-level group's settings.
 - People may leave groups that allow self-join, and may always leave the org.
 
 All checks go through one server module (`apps/server/src/access.ts`), and every org query requires an org ID. Someone outside an org gets "not found", not "forbidden".
 
-The owner of a top-level group decides whether members see each person's usage. The answer covers its subgroups, because otherwise a person hidden in one group would show up in the group above. When individuals are hidden, members also cannot see totals for fewer than 3 active people. This stops casual lookups, but someone could still estimate a person's usage by subtracting one visible total from another.
+The owner of a top-level group decides whether members see each person's usage. The answer covers its subgroups, because otherwise a person hidden in one group would show up in the group above. When individuals are hidden, members can still rank subgroups, but not see a subgroup's totals when fewer than 3 people in it were active. This stops casual lookups, but someone could still estimate a person's usage by subtracting one visible total from another.
 
 Anyone can set a nickname that members see on leaderboards instead of their name. Managers see both. In a very small group it may be obvious who it is.
+
+A group's managers can hide names on its leaderboard: members then see "Anonymous" for everyone but themselves, and managers still see names. The setting covers the group's subgroups too, and a subgroup cannot turn it off. The owner sets it for the top-level group. It does not hide anyone from a group above that shows names, where the same numbers can be matched to a person.
 
 ## 9. Site pages
 
 - Sign-in, invite acceptance, device approval
-- Group, the same page at every level: leaderboard, overview, people and invites, settings
+- Group, the same page at every level: leaderboard, overview, people and invites, settings. Members only get the leaderboard, plus settings on the top-level group.
 - My usage: totals, models with an image to share, and linked devices
 - My groups: every group you are in or can join, and creating a new one
 - CSV export for managers: one line per person, day, model and app

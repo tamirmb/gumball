@@ -102,7 +102,8 @@ dialog::backdrop { background: rgb(12 21 48 / .6); }
   --ink: var(--turned-ink); --paper: var(--turned-paper); --panel: var(--turned-paper); --series: var(--turned-ink); --edge: var(--turned-ink); --rule: 1px solid var(--turned-ink); --link: var(--turned-ink);
   --muted: light-dark(#b9c3df, #4b5678); --tint: light-dark(#2c4285, #d5dcee); --dots: radial-gradient(circle closest-side, var(--turned-ink) 82%, transparent 90%);
   background: var(--turned-paper); color: var(--turned-ink); }
-.table tr.me .tag:not(.you) { color: light-dark(#14244d, #f3f1ea); }
+/* Only tags with their own fill keep dark text. Plain tags take the row's light ink. */
+.table tr.me .tag:is(.ok, .warn, .bad) { color: light-dark(#14244d, #f3f1ea); }
 
 /* ---------- data ---------- */
 .table { font-size: 15px; }

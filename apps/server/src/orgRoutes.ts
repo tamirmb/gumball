@@ -84,6 +84,7 @@ export function createOrgRoutes(
         allowDomainJoin: z.boolean().optional(),
         timezone: timezone.optional(),
         showsIndividuals: z.boolean().optional(),
+        anonymizesPeople: z.boolean().optional(),
       }),
     );
     orgs.updateOrg(database, accessFor(context, context.req.param("orgId")), context.get("user"), changes);
@@ -133,7 +134,12 @@ export function createOrgRoutes(
   routes.patch("/orgs/:orgId/groups/:groupId", async (context) => {
     const changes = await readBody(
       context,
-      z.strictObject({ name: name.optional(), allowSelfJoin: z.boolean().optional(), parentId: id.optional() }),
+      z.strictObject({
+        name: name.optional(),
+        allowSelfJoin: z.boolean().optional(),
+        anonymizesPeople: z.boolean().optional(),
+        parentId: id.optional(),
+      }),
     );
     const access = accessFor(context, context.req.param("orgId"));
     orgs.updateGroup(database, access, context.req.param("groupId"), changes);
