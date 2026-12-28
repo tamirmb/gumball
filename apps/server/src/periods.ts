@@ -57,13 +57,18 @@ export function startOfPeriod(period: Period, timezone: string, now: Date): Date
   }
 }
 
-/** Lists every step from the start until now, so that quiet days still show up. */
-export function createTrend(period: Period, start: Date, now: Date, timezone: string) {
-  const days = (now.getTime() - start.getTime()) / DAY_IN_MILLISECONDS;
-  const unit: TrendUnit = period === "today" ? "hour" : days <= LONGEST_DAILY_TREND_IN_DAYS ? "day" : "month";
+/** Returns when the given days begin and end, for example "2026-12-01" to "2026-12-31". */
+export function rangeOfDays(from: string, to: string, timezone: string): { start: Date; end: Date } {
+  return { start: startOfDay(from, timezone), end: startOfDay(addDays(to, 1), timezone) };
+}
+
+/** Lists every step from the start until the last moment, so that quiet days still show up. */
+export function createTrend(isSingleDay: boolean, start: Date, last: Date, timezone: string) {
+  const days = (last.getTime() - start.getTime()) / DAY_IN_MILLISECONDS;
+  const unit: TrendUnit = isSingleDay ? "hour" : days <= LONGEST_DAILY_TREND_IN_DAYS ? "day" : "month";
   const length = { hour: 13, day: 10, month: 7 }[unit];
   const stepOf = (hour: Date) => localHour(hour, timezone).slice(0, length);
   const steps = new Set<string>();
-  for (let hour = start.getTime(); hour <= now.getTime(); hour += HOUR_IN_MILLISECONDS) steps.add(stepOf(new Date(hour)));
+  for (let hour = start.getTime(); hour <= last.getTime(); hour += HOUR_IN_MILLISECONDS) steps.add(stepOf(new Date(hour)));
   return { unit, steps: [...steps], stepOf };
 }

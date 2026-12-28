@@ -1,0 +1,15 @@
+# Copies every change to the bucket within seconds, and can restore any moment of the last 30 days.
+snapshot:
+  interval: 24h
+  retention: 720h
+
+dbs:
+  - path: /data/tokencount.db
+    replica:
+      type: s3
+      bucket: ${BACKUP_BUCKET}
+      path: tokencount
+      endpoint: ${BACKUP_ENDPOINT}
+      region: ${BACKUP_REGION}
+      access-key-id: ${BACKUP_ACCESS_KEY_ID}
+      secret-access-key: ${BACKUP_SECRET_ACCESS_KEY}

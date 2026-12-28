@@ -1,7 +1,7 @@
 import type { GroupSummary, InvitePreview, Me, OrgDetails, OrgMember } from "@tokencount/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { deviceShares, groupMembers, invites, orgMembers, user } from "../src/db/schema.js";
+import { devices, deviceShares, groupMembers, groups, invites, orgMembers, orgs, user } from "../src/db/schema.js";
 import { database, decide, linkDevice, poll, send, signIn, startLogin } from "./helpers.js";
 
 const cookies: Record<string, string> = {};
@@ -68,6 +68,7 @@ describe("permissions", () => {
     ["list org members", [200, 200, 200, 200, 404], () => ["GET", "/members"]],
     ["list group members", [200, 200, 200, 200, 404], () => ["GET", `/groups/${sales}/members`]],
     ["rename the org", [204, 403, 403, 403, 404], () => ["PATCH", "", { name: "New" }]],
+    ["delete the org", [204, 403, 403, 403, 404], () => ["DELETE", "", { name: "Acme" }]],
     ["change an org role", [204, 403, 403, 403, 404], () => ["PATCH", `/members/${idOf("sue")}`, { role: "admin" }]],
     ["remove a member from the org", [204, 204, 403, 403, 404], () => ["DELETE", `/members/${idOf("sue")}`]],
     ["remove an org admin", [204, 204, 403, 403, 404], () => ["DELETE", `/members/${idOf("ada")}`]],
@@ -304,4 +305,20 @@ describe("sharing devices", () => {
     expect(database.select().from(orgMembers).where(eq(orgMembers.userId, idOf("vic"))).all()).toEqual([]);
     expect(await read<unknown[]>("vic", "/me/devices")).toHaveLength(1);
   });
+});
+
+test("deleting a top-level group needs its name, and leaves people, devices and other groups alone", async () => {
+  await linkDevice(cookies.vic!, [{ orgId, includeHistory: true }]);
+  const other = (await create("olga", "/orgs", { name: "Friends" })).id;
+  expect((await as("sam", "DELETE", `/orgs/${orgId}`, { name: "acme" })).status).toBe(400);
+  expect(database.select().from(orgs).all()).toHaveLength(2);
+
+  expect((await as("sam", "DELETE", `/orgs/${orgId}`, { name: "Acme" })).status).toBe(204);
+  expect(database.select().from(orgs).all()).toMatchObject([{ id: other }]);
+  expect(database.select().from(groups).all()).toMatchObject([{ orgId: other }]);
+  expect(database.select().from(orgMembers).all()).toMatchObject([{ orgId: other }]);
+  for (const table of [groupMembers, invites, deviceShares]) expect(database.select().from(table).all()).toEqual([]);
+  expect(database.select().from(devices).all()).toHaveLength(1);
+  expect(database.select().from(user).all()).toHaveLength(6);
+  expect((await as("vic", "GET", `/orgs/${orgId}`)).status).toBe(404);
 });

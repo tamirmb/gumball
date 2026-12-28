@@ -8,6 +8,8 @@ const collector = join(import.meta.dirname, "../../../packages/collector/dist/cl
 const directory = process.env.E2E_DIRECTORY!;
 const environment = {
   ...process.env,
+  // Keeps an hourly sync that the person running this has installed out of the results.
+  HOME: directory,
   TOKENCOUNT_CONFIG_DIR: join(directory, "config"),
   CLAUDE_CONFIG_DIR: join(directory, "claude"),
 };
@@ -79,7 +81,7 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   expect(await run("status")).toContain("has not finished a sync yet");
   writeTranscript(234, 766, 1000);
   await runInstalledHook("Stop");
-  await expect.poll(() => run("status")).toContain("on, last ran at");
+  await expect.poll(() => run("status")).toContain("on (hook), last ran at");
   await page.reload();
   await expect(page.getByText("5,000 tokens in 3 responses")).toBeVisible();
   // Too soon after the last one, so only the end of the session syncs again.
@@ -88,16 +90,32 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   expect(await run("status")).toContain("1 hourly totals");
   await runInstalledHook("SessionEnd");
   await expect.poll(() => run("status")).toContain("0 hourly totals");
-  expect(await run("uninstall-hook")).toContain("Automatic sync is off");
+  expect(await run("uninstall-hook")).toContain("The hook is off");
   expect(await run("status")).toContain("Automatic:  off");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Unlink" }).click();
+  await expect(page.getByText("Unlinked")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No linked devices.")).toBeVisible();
   await expect(run("status")).rejects.toThrow("no longer recognizes this device");
   expect(await run("logout")).toContain("no longer linked");
   // A local test server must not affect a later login to a real one.
   expect(existsSync(join(directory, "config/previous-login.json"))).toBe(false);
+});
+
+test("someone downloads their data and deletes their account", async ({ page }) => {
+  await page.goto("/account");
+  // A test user of its own, because the account is gone afterwards.
+  await page.goto("/dev/sign-in?as=morgan&next=/account");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download my data" }).click();
+  expect(readFileSync(await (await download).path(), "utf8")).toContain("morgan@example.com");
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeDisabled();
+  await page.getByLabel("Your email address").fill("morgan@example.com");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to tokencount" })).toBeVisible();
 });
 
 test("a made-up code is refused", async ({ page }) => {

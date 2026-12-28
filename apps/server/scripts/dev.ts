@@ -8,6 +8,7 @@ import { createApp } from "../src/app.js";
 import { createAuth } from "../src/auth.js";
 import { openDatabase } from "../src/db/database.js";
 import { user } from "../src/db/schema.js";
+import { serveSite } from "../src/site.js";
 
 const port = Number(process.env.API_PORT ?? 3000);
 const baseUrl = `http://localhost:${process.env.WEB_PORT ?? 5173}`;
@@ -40,5 +41,8 @@ app.get("/dev/sign-in", async (context) => {
   const next = context.req.query("next") ?? "/";
   return context.redirect(/^\/(?![/\\])/.test(next) ? next : "/");
 });
+
+// Browser tests use the built site, like production does. Otherwise Vite serves it.
+if (process.env.SITE_DIRECTORY) serveSite(app, process.env.SITE_DIRECTORY);
 
 serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => console.log(`API ready. Open ${baseUrl}`));

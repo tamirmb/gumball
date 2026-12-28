@@ -1,9 +1,9 @@
 import type { GroupSummary, OrgDetails, Period } from "@tokencount/shared";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ErrorMessage, Select } from "./components.js";
-import { NicknameSettings, SubgroupSettings, TopLevelSettings } from "./GroupSettings.js";
-import { DEFAULT_VIEW, PERIOD_NAMES, readView, type GroupView, type Tab } from "./groupView.js";
+import { Button, ErrorMessage, Select, TextInput } from "./components.js";
+import { DeleteTopLevelGroup, NicknameSettings, SubgroupSettings, TopLevelSettings } from "./GroupSettings.js";
+import { DEFAULT_VIEW, PERIOD_NAMES, readView, usageQuery, type GroupView, type Tab } from "./groupView.js";
 import { Invites } from "./Invites.js";
 import { Layout } from "./Layout.js";
 import { Leaderboard } from "./Leaderboard.js";
@@ -11,6 +11,7 @@ import { Overview } from "./Overview.js";
 import { SubgroupPeople, TopLevelPeople } from "./People.js";
 import { describeError, useDevices, useGroupUsage, useOrg } from "./queries.js";
 import { Subgroups } from "./Subgroups.js";
+import { UnusualHours } from "./UnusualHours.js";
 
 const TAB_NAMES: Record<Tab, string> = {
   leaderboard: "Leaderboard", overview: "Overview", people: "People", settings: "Settings",
@@ -51,6 +52,46 @@ function Choice<Value extends string>({ label, value, options, onChange }: {
   );
 }
 
+const localDay = (daysAgo: number) =>
+  // The sv-SE locale formats dates as YYYY-MM-DD.
+  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString("sv-SE");
+
+function RangeForm({ from, to, onChange }: { from: string; to: string; onChange: (range: { from: string; to: string }) => void }) {
+  return (
+    <form
+      className="flex flex-wrap items-center gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const days = new FormData(event.currentTarget);
+        const [first, last] = [String(days.get("from")), String(days.get("to"))].sort();
+        onChange({ from: first!, to: last! });
+      }}
+    >
+      <TextInput type="date" name="from" aria-label="From" required min="2025-01-01" max="2099-12-31" defaultValue={from} />
+      <TextInput type="date" name="to" aria-label="To" required min="2025-01-01" max="2099-12-31" defaultValue={to} />
+      <Button type="submit">Apply</Button>
+    </form>
+  );
+}
+
+/** Offers everything in the period, plus the active choice, so it can always be undone. */
+function Filter({ label, everything, options, value, onChange }: {
+  label: string;
+  everything: string;
+  options: string[];
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const names = value && !options.includes(value) ? [...options, value] : options;
+  if (names.length < 2 && !value) return null;
+  return (
+    <Select aria-label={label} value={value ?? ""} onChange={(event) => onChange(event.target.value || undefined)}>
+      <option value="">{everything}</option>
+      {names.map((name) => <option key={name}>{name}</option>)}
+    </Select>
+  );
+}
+
 function Usage({ orgId, group, hasSubgroups, view, onChange }: {
   orgId: string;
   group: GroupSummary;
@@ -59,16 +100,28 @@ function Usage({ orgId, group, hasSubgroups, view, onChange }: {
   onChange: (changes: GroupView) => void;
 }) {
   const { tab, period, metric, rank } = { ...DEFAULT_VIEW, ...definedOnly(view) };
-  const usage = useGroupUsage(orgId, group.id, period);
+  const { from, to } = view;
+  const query = usageQuery(view);
+  const usage = useGroupUsage(orgId, group.id, query);
   const ranking = hasSubgroups ? rank : "people";
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap gap-3">
-        <Choice<Period> label="Period" value={period} options={PERIOD_NAMES} onChange={(value) => onChange({ period: value })} />
+        <Choice<Period | "custom">
+          label="Period"
+          value={from ? "custom" : period}
+          options={{ ...PERIOD_NAMES, custom: "Custom range" }}
+          onChange={(value) =>
+            onChange(value === "custom" ? { from: localDay(29), to: localDay(0) } : { period: value, from: undefined, to: undefined })
+          }
+        />
+        {from && to && <RangeForm key={`${from} ${to}`} from={from} to={to} onChange={onChange} />}
         <Choice label="Metric" value={metric} options={{ cost: "Cost", tokens: "Tokens" }} onChange={(value) => onChange({ metric: value })} />
         {tab === "leaderboard" && hasSubgroups && (
           <Choice label="Rank" value={ranking} options={{ people: "People", subgroups: "Subgroups" }} onChange={(value) => onChange({ rank: value })} />
         )}
+        <Filter label="Model" everything="All models" options={usage.data?.filters.models ?? []} value={view.model} onChange={(model) => onChange({ model })} />
+        <Filter label="App" everything="All apps" options={usage.data?.filters.apps ?? []} value={view.app} onChange={(app) => onChange({ app })} />
       </div>
       {usage.isPending && <p className="text-sm">Loading usage…</p>}
       {usage.isError && <ErrorMessage>{describeError(usage.error)}</ErrorMessage>}
@@ -83,7 +136,16 @@ function Usage({ orgId, group, hasSubgroups, view, onChange }: {
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             {metric === "cost" && "Cost is what this usage would cost at Claude API prices, not what anyone was billed. "}
             Days follow {usage.data.timezone} time.
+            {group.canManage && (
+              <>
+                {" "}
+                <a className="underline" download href={`/api/v1/orgs/${orgId}/groups/${group.id}/usage.csv?${query}`}>
+                  Download as CSV
+                </a>
+              </>
+            )}
           </p>
+          <UnusualHours hours={usage.data.unusualHours} timezone={usage.data.timezone} />
         </div>
       )}
     </section>
@@ -99,6 +161,7 @@ function Settings({ org, group }: { org: OrgDetails; group: GroupSummary }) {
     <>
       {isTopLevel && <NicknameSettings org={org} />}
       {isTopLevel && org.role === "owner" && <TopLevelSettings org={org} />}
+      {isTopLevel && org.role === "owner" && <DeleteTopLevelGroup org={org} />}
       {!isTopLevel && <SubgroupSettings org={org} group={group} />}
     </>
   );

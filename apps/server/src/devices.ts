@@ -2,14 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { DeviceSummary } from "@tokencount/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
-import {
-  deviceCode,
-  devices,
-  deviceShares,
-  orgMembers,
-  pendingDeviceShares,
-  user,
-} from "./db/schema.js";
+import { deviceCode, deviceShares, devices, orgMembers, pendingDeviceShares, usageBuckets, user } from "./db/schema.js";
 import { notFound } from "./errors.js";
 
 const TOKEN_PREFIX = "tcd_";
@@ -85,6 +78,7 @@ export function listDevices(database: AppDatabase, userId: string): DeviceSummar
     .where(eq(devices.userId, userId))
     .orderBy(desc(devices.createdAt))
     .all()
+    .filter(({ id, revokedAt }) => revokedAt === null || shares.some(({ deviceId }) => deviceId === id) || hasUsage(id))
     .map((device) => ({
       id: device.id,
       name: device.name,
@@ -94,8 +88,20 @@ export function listDevices(database: AppDatabase, userId: string): DeviceSummar
       sharedWith: shares
         .filter(({ deviceId }) => deviceId === device.id)
         .map((share) => ({ orgId: share.orgId, sharedSince: share.sharedSince.toISOString() })),
-    }))
-    .filter((device) => device.isLinked || device.sharedWith.length > 0);
+    }));
+
+  function hasUsage(deviceId: string): boolean {
+    return (
+      database.select({ deviceId: usageBuckets.deviceId }).from(usageBuckets).where(eq(usageBuckets.deviceId, deviceId)).get() !==
+      undefined
+    );
+  }
+}
+
+/** Removes the device and, through foreign keys, the usage it uploaded and who it was shared with. */
+export function deleteDevice(database: AppDatabase, userId: string, deviceId: string): void {
+  const result = database.delete(devices).where(and(eq(devices.id, deviceId), eq(devices.userId, userId))).run();
+  if (result.changes === 0) throw notFound();
 }
 
 function requireMembership(database: AppDatabase, userId: string, orgIds: string[]): void {

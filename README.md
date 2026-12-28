@@ -14,7 +14,9 @@ pnpm collector sync
 pnpm collector install-hook                             # optional: sync automatically from now on
 ```
 
-`install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook points at this folder, so run `pnpm collector uninstall-hook` before moving or deleting it. `pnpm collector status` shows when it last ran.
+Locally, use `pnpm collector` wherever the site says `tokencount`.
+
+`install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook points at this folder, so run `pnpm collector uninstall-hook` before moving or deleting it. `pnpm collector status` shows when it last ran. Where Claude Code hooks are blocked, `install-schedule` syncs every hour instead (macOS and Linux).
 
 The sign-in page offers three local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
 
@@ -26,6 +28,10 @@ pnpm typecheck
 pnpm e2e         # browser test, needs Google Chrome
 ```
 
+## Deployment
+
+See `deploy/README.md`.
+
 ## Google sign-in
 
 1. In Google Cloud, create an OAuth client of type "Web application".
@@ -35,4 +41,4 @@ pnpm e2e         # browser test, needs Google Chrome
    - `https://<your domain>/api/auth/callback/google` for production
 4. For local use, put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_HOSTED_DOMAIN` in `apps/server/.env.development`. Never commit this file.
 
-Production settings are listed in `apps/server/.env.example`.
+Production settings are listed in `deploy/.env.example`.

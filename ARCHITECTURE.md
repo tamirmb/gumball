@@ -44,8 +44,12 @@ deploy/              Compose file, Caddyfile, Litestream config
 - `login`: link this machine to an account
 - `sync`: upload new totals (`--dry-run` sends nothing and shows a summary; `--dry-run --json` prints the exact payload)
 - `status`: account, last sync, pending totals
-- `install-hook` and `uninstall-hook`
+- `install-hook` and `uninstall-hook`, `install-schedule` and `uninstall-schedule`
 - `logout`: revoke the device token and delete it locally
+
+### Installing
+
+The site serves the collector as an npm package at `/collector.tgz`, so no package registry is involved. Running the same `npm install -g` again updates it.
 
 ### Reading transcripts
 
@@ -66,7 +70,7 @@ If a different account links the machine, only records created after that login 
 ### Running automatically
 
 - **Claude Code hook:** `install-hook` adds it to the user's Claude Code settings, following links and keeping all other settings. `Stop` and `SessionEnd` start a detached sync and return immediately. `Stop` syncs are limited to one every 5 minutes. The hook prints nothing and never fails, because its output and exit code could affect Claude Code.
-- **OS scheduler (not built yet):** hourly, for machines where managed settings block user hooks. `install-hook` warns about such settings when it finds them in the main managed settings file.
+- **Hourly schedule:** `install-schedule` adds a launch agent on macOS or a systemd user timer on Linux, for machines where managed settings block user hooks. `install-hook` warns about such settings when it finds them in the main managed settings file. Not available on Windows yet.
 
 Usage from the last few minutes of a session that stays open is uploaded with its next answer or when it closes.
 
@@ -115,7 +119,7 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 ### Validation
 
 - **Reject:** negative counts, thinking tokens above output tokens, hours in the future or before 2025
-- **Accept but flag for admins:** implausibly high hourly totals (with the admin pages)
+- **Accept but show to managers:** hours with more tokens than the responses could hold, or more than one person could use (`unusualUsage.ts`)
 - **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
 
 ## 5. Data model
@@ -153,13 +157,14 @@ Prices live in `apps/server/src/pricing.ts`, by model and speed. Cost is calcula
 2. Find the group's members, including subgroups, counting each person once.
 3. Turn the time window into UTC start and end times using the top-level group's timezone.
 4. Sum matching buckets from devices shared with this org, starting with the first full hour after sharing began.
-5. Apply nicknames and visibility rules **on the server**. The site ranks what it receives, so switching metric needs no request.
+5. Apply the model and app filters, if any. When individuals are hidden, the minimum of 3 active people applies to the filtered result too.
+6. Apply nicknames and visibility rules **on the server**. The site ranks what it receives, so switching metric needs no request.
 
 Trend charts sum by UTC hour in SQL, then combine hours into local hours, days or months in code, which handles daylight saving changes. In timezones offset by 30 or 45 minutes, usage near midnight can land on the adjacent day.
 
 Reports use **current** group membership. Someone in two departments counts toward both, so department totals can add up to more than the company total.
 
-There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take 0.15 seconds and all time takes 1 second. Add daily summaries when that is no longer good enough.
+There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
 
 ## 8. Sign-in and permissions
 
@@ -182,14 +187,15 @@ A device token can only upload usage and read its own sync status. It is stored 
 
 | Action | Owner | Admin | Subgroup admin | Member |
 |---|---|---|---|---|
-| Manage top-level settings and admins | Yes | No | No | No |
+| Manage top-level settings and admins, delete the top-level group | Yes | No | No | No |
 | Manage subgroups, invites and members | Yes | Yes | Own group and below | No |
 | See leaderboards and overviews | Yes | Yes | Yes | Yes |
 | See named individuals | Yes | Yes | Own group and below | If the top-level group allows it |
 
 Finer rules:
 
-- Only org admins move groups. Deleting a group requires managing its parent, so group admins cannot delete their own.
+- Only org admins move groups. Deleting a group requires managing its parent, so group admins cannot delete their own. A subgroup with subgroups of its own must be emptied first.
+- Deleting a top-level group takes its subgroups, invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
 - Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
 - Everyone in an org sees its groups and people's names. Only people who manage a group see emails and who is sharing.
 - People may leave groups that allow self-join, and may always leave the org.
@@ -205,24 +211,26 @@ Anyone can set a nickname that members see on leaderboards instead of their name
 - Sign-in, invite acceptance, device approval
 - Group, the same page at every level: leaderboard, overview, people and invites, settings
 - My usage: totals and linked devices
-- Later: flagged data and CSV export for admins
+- CSV export for managers: one line per person, day, model and app
 - Account: data export and deletion
 
 ## 10. Scheduled jobs
 
 These run inside the app and are safe to run twice:
 
-- Daily: remove expired invites, sessions and device codes
+- Daily: remove expired invites, sessions and device codes, and database copies older than 30 days
 
 ## 11. Deployment and operations
 
-- **Release:** GitHub Actions tests, builds the image and pushes it to a registry, then the VPS pulls and restarts. This means a few seconds of downtime.
+Steps are in `deploy/README.md`.
+
+- **Release:** GitHub Actions tests, builds the image and pushes it to GitHub's registry, then someone pulls it on the VPS and restarts. The VPS can also build the image itself. Either way, there are a few seconds of downtime.
 - **Migrations:** run on startup, after a local database snapshot. Each must work with the previous app version, so rollback is just running the older image.
 - **Secrets:** an environment file on the VPS readable only by the deploy user.
 - **Server:** key-only SSH, firewall open for SSH and web only, automatic security updates.
-- **Backups:** Litestream streams continuously to a private bucket. A restore must succeed before launch and be repeated quarterly.
-- **Deletion:** deleted data can remain in backups until their retention period ends. Default: 30 days.
-- **Monitoring:** external check of `/healthz`, plus alerts for disk space and stale backups.
+- **Backups:** Litestream streams continuously to a private bucket. An empty server restores the latest backup by itself, and the app does not start if the bucket cannot be reached. A restore must succeed before launch and be repeated quarterly.
+- **Deletion:** people can delete a device with its usage, or their whole account. A group they alone belong to goes with it. The only owner of a group with other members has to hand it over first. Deleted data can remain in backups until their retention period ends. Default: 30 days.
+- **Monitoring:** external check of `/healthz` and a disk alert, both set up outside this repository. Nothing warns about stale backups yet.
 - **Logs:** never include tokens or upload bodies.
 
 ## 12. Testing priorities
@@ -238,10 +246,11 @@ These run inside the app and are safe to run twice:
 
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
-3. **Upload, "my usage" and automatic sync through the Claude Code hook** (done). Next: deploy to the VPS with backups
+3. **Upload, "my usage" and automatic sync through the Claude Code hook** (done)
 4. **Groups, subgroups, invites and permissions** (done)
 5. **Leaderboard and overview on every group page** (done)
-6. **CSV export, data export and deletion, OS scheduler**
+6. **Filters, CSV export, data export and deletion, hourly schedule** (done)
+7. **Deployment** (built and rehearsed locally; needs a server, domain, Google client and bucket)
 
 ## 14. Known limits
 

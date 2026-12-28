@@ -1,6 +1,7 @@
 import type { GroupSummary, OrgDetails } from "@tokencount/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, ErrorMessage, NameForm, Section, Select } from "./components.js";
+import { useState } from "react";
+import { Button, ErrorMessage, NameForm, Section, Select, TextInput } from "./components.js";
 import { describeError, useChange } from "./queries.js";
 import { listBelow } from "./Subgroups.js";
 
@@ -79,10 +80,44 @@ export function TopLevelSettings({ org }: { org: OrgDetails }) {
   );
 }
 
+export function DeleteTopLevelGroup({ org }: { org: OrgDetails }) {
+  const navigate = useNavigate();
+  const change = useChange(() => navigate({ to: "/" }));
+  const [typed, setTyped] = useState("");
+  return (
+    <Section title="Delete group">
+      <p className="text-sm">
+        This deletes {org.name} and all of its subgroups for everyone in it, and cannot be undone. People keep their
+        accounts and their own usage.
+      </p>
+      <form
+        className="flex flex-wrap gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change.mutate({ method: "DELETE", path: `/orgs/${org.id}`, body: { name: typed } });
+        }}
+      >
+        <TextInput
+          aria-label="Name of the group to delete"
+          placeholder={`Type ${org.name} to confirm`}
+          size={36}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <Button type="submit" disabled={change.isPending || typed !== org.name}>
+          Delete {org.name}
+        </Button>
+      </form>
+      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
+    </Section>
+  );
+}
+
 export function SubgroupSettings({ org, group }: { org: OrgDetails; group: GroupSummary }) {
   const path = `/orgs/${org.id}/groups/${group.id}`;
   const change = useChange();
   const navigate = useNavigate();
+  const remove = useChange(() => navigate({ to: "/groups/$orgId", params: { orgId: org.id } }));
   const root = org.groups.find(({ parentId }) => parentId === null)!;
   const parent = org.groups.find(({ id }) => id === group.parentId)!;
   const below = new Set(listBelow(org.groups, group.id).map((entry) => entry.group.id));
@@ -123,37 +158,30 @@ export function SubgroupSettings({ org, group }: { org: OrgDetails; group: Group
       )}
       {parent.canManage && (
         <Button
-          disabled={change.isPending}
+          disabled={remove.isPending}
           onClick={() => {
-            if (window.confirm(`Delete ${group.name}? People stay in ${org.name}.`)) {
-              change.mutate(
-                { method: "DELETE", path },
-                { onSuccess: () => navigate({ to: "/groups/$orgId", params: { orgId: org.id } }) },
-              );
-            }
+            if (window.confirm(`Delete ${group.name}? People stay in ${org.name}.`)) remove.mutate({ method: "DELETE", path });
           }}
         >
           Delete subgroup
         </Button>
       )}
+      {remove.isError && <ErrorMessage>{describeError(remove.error)}</ErrorMessage>}
       {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
     </Section>
   );
 }
 
 export function LeaveGroup({ orgId, name, userId }: { orgId: string; name: string; userId: string }) {
-  const change = useChange();
   const navigate = useNavigate();
+  const change = useChange(() => navigate({ to: "/" }));
   return (
     <>
       <Button
         disabled={change.isPending}
         onClick={() => {
           if (window.confirm(`Leave ${name}? It will no longer see any of your usage.`)) {
-            change.mutate(
-              { method: "DELETE", path: `/orgs/${orgId}/members/${userId}` },
-              { onSuccess: () => navigate({ to: "/" }) },
-            );
+            change.mutate({ method: "DELETE", path: `/orgs/${orgId}/members/${userId}` });
           }
         }}
       >

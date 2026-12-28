@@ -16,9 +16,14 @@ export interface GroupView {
   period?: Period;
   metric?: Metric;
   rank?: Ranking;
+  /** The first and last day of a custom range, which replaces the period. */
+  from?: string;
+  to?: string;
+  model?: string;
+  app?: string;
 }
 
-export const DEFAULT_VIEW: Required<GroupView> = {
+export const DEFAULT_VIEW: Required<Pick<GroupView, "tab" | "period" | "metric" | "rank">> = {
   tab: "leaderboard", period: "30days", metric: "cost", rank: "people",
 };
 
@@ -35,11 +40,24 @@ function pick<Value extends string>(options: readonly Value[], value: unknown, f
   return found === fallback ? undefined : found;
 }
 
+const readText = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
+const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
 export function readView(search: Record<string, unknown>): GroupView {
+  const { from, to } = search;
   return {
+    ...(isDay(from) && isDay(to) && from <= to && { from, to }),
+    model: readText(search.model),
+    app: readText(search.app),
     tab: pick(TABS, search.tab, DEFAULT_VIEW.tab),
     period: pick(PERIODS, search.period, DEFAULT_VIEW.period),
     metric: pick(METRICS, search.metric, DEFAULT_VIEW.metric),
     rank: pick(RANKINGS, search.rank, DEFAULT_VIEW.rank),
   };
+}
+
+/** The part of the view that decides which usage to load, as the server expects it. */
+export function usageQuery({ from, to, period, model, app }: GroupView): string {
+  const range: Record<string, string> = from && to ? { from, to } : { period: period ?? DEFAULT_VIEW.period };
+  return new URLSearchParams({ ...range, ...(model && { model }), ...(app && { app }) }).toString();
 }

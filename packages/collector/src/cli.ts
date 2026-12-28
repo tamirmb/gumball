@@ -4,7 +4,8 @@ import { hostname } from "node:os";
 import { parseArgs } from "node:util";
 import packageJson from "../package.json" with { type: "json" };
 import { createBuckets, createUploads } from "./buckets.js";
-import { HOOK_COMMAND, installHook, isHookInstalled, runHook, uninstallHook } from "./hook.js";
+import { findStableNode, HOOK_COMMAND, installHook, isHookInstalled, runHook, uninstallHook } from "./hook.js";
+import { installSchedule, isScheduleInstalled, uninstallSchedule } from "./schedule.js";
 import {
   fetchStatus,
   normalizeServerUrl,
@@ -42,7 +43,9 @@ const USAGE = `Usage: tokencount <command>
     --by day|hour        Group the dry run by local day (default) or hour
     --json               With --dry-run, print the exact contents of the next upload
   install-hook           Sync automatically while you use Claude Code
-  uninstall-hook         Stop syncing automatically
+  uninstall-hook         Remove that hook
+  install-schedule       Sync every hour, even where Claude Code hooks are blocked
+  uninstall-schedule     Remove that schedule
   status                 Show the linked account and what is waiting to upload
   logout                 Unlink this machine
 `;
@@ -178,11 +181,13 @@ async function status() {
 }
 
 async function describeAutomaticSync(): Promise<string> {
-  if (!(await isHookInstalled())) return "off. Turn it on with: tokencount install-hook";
+  const ways = [...((await isHookInstalled()) ? ["hook"] : []), ...((await isScheduleInstalled()) ? ["hourly"] : [])];
+  if (ways.length === 0) return "off. Turn it on with: tokencount install-hook";
+  const on = `on (${ways.join(" and ")})`;
   const last = await loadAutomaticSync();
-  if (!last?.finishedAt) return "on, has not finished a sync yet";
+  if (!last?.finishedAt) return `${on}, has not finished a sync yet`;
   const time = new Date(last.finishedAt).toLocaleString();
-  return last.error ? `on, but failed at ${time}: ${last.error}` : `on, last ran at ${time}`;
+  return last.error ? `${on}, but failed at ${time}: ${last.error}` : `${on}, last ran at ${time}`;
 }
 
 async function automaticSync() {
@@ -198,13 +203,24 @@ async function turnOnAutomaticSync() {
   console.log(`Automatic sync is on. Added a hook to ${path}`);
   console.log("It runs in the background when Claude Code finishes an answer, at most every 5 minutes, and when a session ends.");
   if (isBlocked) {
-    console.error("Warning: your Claude Code settings block hooks like this one, so it will not run. Use tokencount sync instead.");
+    console.error("Warning: your Claude Code settings block hooks like this one, so it will not run. Use tokencount install-schedule instead.");
   }
 }
 
 async function turnOffAutomaticSync() {
   const { path } = await uninstallHook();
-  console.log(`Automatic sync is off. ${path} no longer contains the hook.`);
+  console.log(`The hook is off. ${path} no longer contains it.`);
+}
+
+async function turnOnSchedule() {
+  await requireLogin();
+  const { path } = await installSchedule([await findStableNode(), script, "sync", "--automatic"]);
+  console.log(`Hourly sync is on. Added ${path}`);
+}
+
+async function turnOffSchedule() {
+  await uninstallSchedule();
+  console.log("Hourly sync is off.");
 }
 
 async function logout() {
@@ -230,6 +246,8 @@ async function run() {
   if (command === "sync") return values["dry-run"] ? dryRun(values) : values.automatic ? automaticSync() : sync();
   if (command === "install-hook") return turnOnAutomaticSync();
   if (command === "uninstall-hook") return turnOffAutomaticSync();
+  if (command === "install-schedule") return turnOnSchedule();
+  if (command === "uninstall-schedule") return turnOffSchedule();
   if (command === "status") return status();
   if (command === "logout") return logout();
   throw new Error(USAGE);

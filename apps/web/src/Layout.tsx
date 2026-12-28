@@ -34,7 +34,9 @@ export function Layout({ children }: { children: ReactNode }) {
           )}
         </nav>
         <div className="flex items-center gap-4">
-          {session.data?.user.email}
+          <Link to="/account" className={linkStyle} activeProps={activeLink}>
+            {session.data?.user.email}
+          </Link>
           <Button disabled={signOut.isPending} onClick={() => signOut.mutate()}>
             Sign out
           </Button>

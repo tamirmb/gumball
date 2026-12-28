@@ -101,7 +101,7 @@ async function changeSettings(change: (settings: Settings) => Settings): Promise
  * Package managers keep Node in a folder named after its version, which disappears
  * on the next upgrade. Prefer the link on PATH that points there.
  */
-async function findStableNode(): Promise<string> {
+export async function findStableNode(): Promise<string> {
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
     if (!directory) continue;
     const candidate = join(directory, process.platform === "win32" ? "node.exe" : "node");

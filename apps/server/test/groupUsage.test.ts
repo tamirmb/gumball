@@ -133,6 +133,85 @@ describe("adding up", () => {
   });
 });
 
+describe("ranges and filters", () => {
+  const ask = (person: string, query: string) =>
+    send("GET", `/api/v1/orgs/${orgId}/groups/${root}/${query}`, undefined, { Cookie: cookies[person]! });
+
+  test("a custom range includes its first and last day and nothing else", async () => {
+    for (const day of ["09", "10", "11", "12"]) await use("vic", { hour: `2026-12-${day}T23:00:00Z` });
+    const seen = (await (await ask("sue", "usage?from=2026-12-10&to=2026-12-11")).json()) as GroupUsage;
+    expect(seen.usage!.tokens).toBe(2 * million);
+    expect(seen.trend.points.map(({ step }) => step)).toEqual(["2026-12-10", "2026-12-11"]);
+    const single = (await (await ask("sue", "usage?from=2026-12-10&to=2026-12-10")).json()) as GroupUsage;
+    expect(single.trend).toMatchObject({ unit: "hour" });
+    expect(single.trend.points).toHaveLength(24);
+  });
+
+  test("refuses unclear or endless ranges", async () => {
+    for (const query of [
+      "", "period=year", "from=2026-12-10", "from=2026-12-11&to=2026-12-10", "from=0001-01-01&to=2026-12-10",
+      "from=2026-02-30&to=2026-12-10", "period=all&from=2026-12-10&to=2026-12-11",
+    ]) {
+      expect((await ask("sam", `usage?${query}`)).status, query).toBe(400);
+    }
+  });
+
+  test("filters by model and app, and still offers the other choices", async () => {
+    await use("vic");
+    await use("vic", { model: "claude-sonnet-5-6", entrypoint: "claude-vscode" });
+    await use("sue", { entrypoint: "claude-vscode" });
+    const filtered = async (query: string) => (await (await ask("sam", `usage?period=month&${query}`)).json()) as GroupUsage;
+    const opus = await filtered("model=claude-opus-5-6");
+    expect(opus).toMatchObject({ activePeople: 2, usage: { tokens: 2 * million }, apps: [{}, {}] });
+    expect(opus.filters).toEqual({ models: ["claude-opus-5-6", "claude-sonnet-5-6"], apps: ["claude-vscode", "cli"] });
+    expect(await filtered("model=claude-opus-5-6&app=cli")).toMatchObject({ activePeople: 1, usage: { tokens: million } });
+  });
+
+  test("a filter cannot single out people when individuals are hidden", async () => {
+    await call("sam", "PATCH", `/orgs/${orgId}`, { showsIndividuals: false });
+    await use("vic", { model: "claude-sonnet-5-6" });
+    await use("eli");
+    const few = (await (await ask("sue", "usage?period=month")).json()) as GroupUsage;
+    expect(few.filters).toEqual({ models: [], apps: [] });
+    await use("sam");
+    const narrowed = (await (await ask("sue", "usage?period=month&model=claude-sonnet-5-6")).json()) as GroupUsage;
+    expect(narrowed).toMatchObject({ activePeople: 1, usage: null, sessions: null, models: [], trend: { points: [] } });
+  });
+
+  test("managers export the same usage as they see, in the group's days", async () => {
+    await call("sam", "PATCH", `/orgs/${orgId}`, { timezone: "America/New_York" });
+    database.update(user).set({ name: '=1+1, "vic"' }).where(eq(user.id, idOf("vic"))).run();
+    await use("vic", { hour: "2026-12-29T03:00:00Z" });
+    await use("vic", { hour: "2026-12-29T04:00:00Z" });
+    await use("sue", { model: "claude-next-9" });
+    const response = await ask("sam", "usage.csv?period=month");
+    expect(response.headers.get("Content-Disposition")).toContain("usage.csv");
+    // Read as bytes, because text() drops the byte order mark.
+    const csv = Buffer.from(await response.arrayBuffer()).toString("utf8");
+    expect(csv.split("\r\n").slice(1)).toEqual([
+      `2026-12-28,"'=1+1, ""vic""",vic@example.com,claude-opus-5-6,standard,cli,2,2000000,0,0,0,2000000,8`,
+      "2026-12-30,sue,sue@example.com,claude-next-9,standard,cli,1,1000000,0,0,0,1000000,",
+      "",
+    ]);
+    expect(csv.startsWith("\uFEFFDay,Name,Email")).toBe(true);
+    expect((await ask("sue", "usage.csv?period=month")).status).toBe(403);
+    expect((await ask("eli", "usage.csv?period=month")).status).toBe(403);
+  });
+
+  test("points managers to impossible hours without changing the totals", async () => {
+    await use("vic", { inputTokens: 5 * million });
+    await use("sue", { responseCount: 30_000, hour: "2026-12-30T09:00:00Z" });
+    await use("eli");
+    const seen = await view("sam", root);
+    expect(seen.unusualHours).toMatchObject([
+      { name: "vic", hour: "2026-12-30T10:00:00.000Z", reason: "too_much_per_response", tokens: 5 * million },
+      { name: "sue", reason: "too_much_per_hour", responses: 30_000 },
+    ]);
+    expect(seen.usage!.tokens).toBe(7 * million);
+    expect((await view("sue", root)).unusualHours).toEqual([]);
+  });
+});
+
 describe("sharing", () => {
   test("usage from before sharing began, and the hour it began in, stay private", async () => {
     database.update(deviceShares).set({ sharedSince: new Date("2026-12-30T10:20:00Z") })

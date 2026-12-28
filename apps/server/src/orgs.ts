@@ -118,6 +118,17 @@ export function updateOrg(
   database.update(orgs).set({ ...changes, allowedDomain }).where(eq(orgs.id, access.orgId)).run();
 }
 
+/**
+ * Subgroups, memberships, invites and sharing go with it. Everyone's usage stays,
+ * because it belongs to the people and not to the group.
+ */
+export function deleteOrg(database: AppDatabase, access: Access, confirmedName: string): void {
+  access.requireOwner();
+  const org = database.select().from(orgs).where(eq(orgs.id, access.orgId)).get()!;
+  if (confirmedName !== org.name) throw new RequestError(400, "name_mismatch");
+  database.delete(orgs).where(eq(orgs.id, access.orgId)).run();
+}
+
 // ---- Org members
 
 export function listOrgMembers(database: AppDatabase, access: Access): OrgMember[] {

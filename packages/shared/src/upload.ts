@@ -39,18 +39,3 @@ export const usageUploadSchema = z.strictObject({
 
 export type UsageBucket = z.infer<typeof usageBucketSchema>;
 export type UsageUpload = z.infer<typeof usageUploadSchema>;
-
-type TokenTotals = Pick<
-  UsageBucket,
-  "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWrite5mTokens" | "cacheWrite1hTokens"
->;
-
-export function totalTokens(bucket: TokenTotals): number {
-  return (
-    bucket.inputTokens +
-    bucket.outputTokens +
-    bucket.cacheReadTokens +
-    bucket.cacheWrite5mTokens +
-    bucket.cacheWrite1hTokens
-  );
-}

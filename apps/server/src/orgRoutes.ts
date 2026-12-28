@@ -1,10 +1,10 @@
-import { PERIODS } from "@tokencount/shared";
+import { PERIODS, type UsageQuery } from "@tokencount/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import * as z from "zod";
 import { loadAccess } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
 import { forbidden, RequestError } from "./errors.js";
-import { describeGroupUsage } from "./groupUsage.js";
+import { describeGroupUsage, exportGroupUsage } from "./groupUsage.js";
 import * as orgs from "./orgs.js";
 import { isTimezone } from "./periods.js";
 
@@ -15,6 +15,13 @@ const id = z.string().min(1).max(100);
 const timezone = z.string().max(100).refine(isTimezone);
 const orgRole = z.enum(["owner", "admin", "member"]);
 const groupRole = z.enum(["admin", "member"]);
+const label = z.string().min(1).max(200).optional();
+// The limits keep a mistyped year from producing centuries of empty days.
+const day = z.iso.date().refine((value) => value >= "2025-01-01" && value < "2100-01-01");
+const usageQuery = z.union([
+  z.strictObject({ period: z.enum(PERIODS), model: label, app: label }),
+  z.strictObject({ from: day, to: day, model: label, app: label }).refine(({ from, to }) => from <= to),
+]);
 const inviteToken = z.strictObject({ token: z.string().min(1).max(200) });
 
 export async function readBody<Schema extends z.ZodType>(
@@ -24,6 +31,12 @@ export async function readBody<Schema extends z.ZodType>(
   const body = schema.safeParse(await context.req.json().catch(() => null));
   if (!body.success) throw new RequestError(400, "invalid_request");
   return body.data;
+}
+
+function readUsageQuery(parameters: Record<string, string | undefined>): UsageQuery {
+  const query = usageQuery.safeParse(parameters);
+  if (!query.success) throw new RequestError(400, "invalid_request");
+  return query.data;
 }
 
 export function createOrgRoutes(
@@ -64,6 +77,12 @@ export function createOrgRoutes(
       }),
     );
     orgs.updateOrg(database, accessFor(context, context.req.param("orgId")), context.get("user"), changes);
+    return context.body(null, 204);
+  });
+
+  routes.delete("/orgs/:orgId", async (context) => {
+    const input = await readBody(context, z.strictObject({ name: z.string() }));
+    orgs.deleteOrg(database, accessFor(context, context.req.param("orgId")), input.name);
     return context.body(null, 204);
   });
 
@@ -124,10 +143,17 @@ export function createOrgRoutes(
   });
 
   routes.get("/orgs/:orgId/groups/:groupId/usage", (context) => {
-    const period = z.enum(PERIODS).safeParse(context.req.query("period"));
-    if (!period.success) throw new RequestError(400, "invalid_request");
     const { orgId, groupId } = context.req.param();
-    return context.json(describeGroupUsage(database, accessFor(context, orgId), groupId, period.data));
+    return context.json(describeGroupUsage(database, accessFor(context, orgId), groupId, readUsageQuery(context.req.query())));
+  });
+
+  routes.get("/orgs/:orgId/groups/:groupId/usage.csv", (context) => {
+    const { orgId, groupId } = context.req.param();
+    const csv = exportGroupUsage(database, accessFor(context, orgId), groupId, readUsageQuery(context.req.query()));
+    return context.body(csv, 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="usage.csv"',
+    });
   });
 
   routes.get("/orgs/:orgId/groups/:groupId/members", (context) => {

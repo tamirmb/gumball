@@ -1,4 +1,4 @@
-import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember, Period } from "@tokencount/shared";
+import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember } from "@tokencount/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, RequestError, type BrowserSession } from "./api.js";
 
@@ -29,10 +29,10 @@ export const useOrgMembers = (orgId: string) =>
     queryFn: () => request<OrgMember[]>("GET", `/api/v1/orgs/${orgId}/members`),
   });
 
-export const useGroupUsage = (orgId: string, groupId: string, period: Period) =>
+export const useGroupUsage = (orgId: string, groupId: string, query: string) =>
   useQuery({
-    queryKey: ["org", orgId, "group", groupId, "usage", period],
-    queryFn: () => request<GroupUsage>("GET", `/api/v1/orgs/${orgId}/groups/${groupId}/usage?period=${period}`),
+    queryKey: ["org", orgId, "group", groupId, "usage", query],
+    queryFn: () => request<GroupUsage>("GET", `/api/v1/orgs/${orgId}/groups/${groupId}/usage?${query}`),
     placeholderData: keepPreviousData,
   });
 
@@ -42,11 +42,16 @@ export interface Change {
   body?: unknown;
 }
 
-/** Sends a change, then refreshes everything on the page, since most changes affect several lists. */
-export function useChange<Result = void>() {
+/**
+ * Sends a change, then refreshes everything on the page, since most changes affect
+ * several lists. When the change removes what the page shows, pass a function that
+ * leaves the page. It runs before the refresh, which would otherwise find nothing.
+ */
+export function useChange<Result = void>(leavePage?: () => Promise<void>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ method, path, body }: Change) => request<Result>(method, `/api/v1${path}`, body),
+    onSuccess: leavePage,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -58,7 +63,7 @@ const MESSAGES: Record<string, string> = {
   nickname_taken: "Someone here already uses that name.",
   has_subgroups: "Move or delete the groups inside this one first.",
   group_inside_itself: "A group cannot be moved inside itself.",
-  last_owner: "This is the only owner. Make someone else an owner first.",
+  last_owner: "Every group with other people in it needs an owner. Make someone else an owner first.",
   no_workspace_domain: "Your account is not part of a Google Workspace domain.",
   invite_not_valid: "This invite has expired or was already used. Ask for a new one.",
 };

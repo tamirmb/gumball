@@ -9,6 +9,7 @@ import {
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CenteredPage, ErrorMessage } from "./components.js";
+import { AccountPage } from "./AccountPage.js";
 import { DevicePage } from "./DevicePage.js";
 import { GroupPage } from "./GroupPage.js";
 import { readView } from "./groupView.js";
@@ -47,6 +48,7 @@ const router = createRouter({
   routeTree: rootRoute.addChildren([
     createRoute({ getParentRoute: () => rootRoute, path: "/", component: UsagePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/device", component: DevicePage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),

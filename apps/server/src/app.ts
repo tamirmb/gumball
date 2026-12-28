@@ -10,10 +10,12 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import * as z from "zod";
+import { deleteAccount, exportAccount } from "./account.js";
 import { COLLECTOR_CLIENT_ID, type Auth } from "./auth.js";
 import type { AppDatabase } from "./db/database.js";
 import {
   createDevice,
+  deleteDevice,
   findActiveDevice,
   listDevices,
   loadShareChoices,
@@ -75,7 +77,18 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     await next();
   });
 
-  app.use(secureHeaders());
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", "data:"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    }),
+  );
   app.use("/api/*", async (context, next) => {
     await next();
     context.header("Cache-Control", "no-store");
@@ -158,6 +171,19 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     return context.json(listHourlyUsage(database, context.get("user").id, since));
   });
 
+  app.get("/api/v1/me/export", requireUser, (context) => {
+    context.header("Content-Disposition", 'attachment; filename="tokencount.json"');
+    return context.json(exportAccount(database, context.get("user").id));
+  });
+
+  app.delete("/api/v1/me", requireUser, async (context) => {
+    const { email } = await readBody(context, z.strictObject({ email: z.string() }));
+    const me = context.get("user");
+    if (email.toLowerCase() !== me.email.toLowerCase()) throw new RequestError(400, "invalid_request");
+    deleteAccount(database, me.id);
+    return context.body(null, 204);
+  });
+
   app.get("/api/v1/me/devices", requireUser, (context) =>
     context.json(listDevices(database, context.get("user").id)),
   );
@@ -198,6 +224,11 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     if (!revokeDevice(database, context.get("user").id, context.req.param("id"))) {
       return context.json({ error: "not_found" }, 404);
     }
+    return context.body(null, 204);
+  });
+
+  app.delete("/api/v1/devices/:id/usage", requireUser, (context) => {
+    deleteDevice(database, context.get("user").id, context.req.param("id"));
     return context.body(null, 204);
   });
 

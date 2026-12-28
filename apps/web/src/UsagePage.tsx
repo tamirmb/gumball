@@ -23,8 +23,7 @@ function UsageTable({ days }: { days: number }) {
   if (rows.length === 0) {
     return (
       <p className="text-sm">
-        No usage in this period. Link a device below, then run <code>tokencount sync</code>.
-        To keep it up to date automatically, run <code>tokencount install-hook</code>.
+        No usage in this period. Link a computer below, or run <code>tokencount status</code> on one you already linked.
       </p>
     );
   }
@@ -82,14 +81,27 @@ function SharingSelect({ device, org }: { device: DeviceSummary; org: { id: stri
 
 function Devices({ orgs }: { orgs: Me["orgs"] }) {
   const devices = useDevices();
-  const unlink = useChange();
+  const remove = useChange();
   if (devices.isPending) return <p className="text-sm">Loading devices…</p>;
   if (devices.isError) return <ErrorMessage>Your devices could not be loaded. Reload to try again.</ErrorMessage>;
   if (devices.data.length === 0) {
     return (
-      <p className="text-sm">
-        No linked devices. On your computer, run <code>tokencount login --server {window.location.origin}</code>
-      </p>
+      <div className="space-y-3 text-sm">
+        <p>No linked devices. With Node.js 22.13 or later on your computer, run:</p>
+        <pre className="overflow-x-auto rounded-md border border-neutral-300 p-4 dark:border-neutral-700">
+          {[
+            `npm install -g ${window.location.origin}/collector.tgz`,
+            `tokencount login --server ${window.location.origin}`,
+            "tokencount sync",
+            "tokencount install-hook",
+          ].join("\n")}
+        </pre>
+        <p>
+          The last command keeps your usage up to date while you use Claude Code. Only token counts are sent, never
+          prompts, code or file names. To see exactly what would be sent, run{" "}
+          <code>tokencount sync --dry-run --json</code>.
+        </p>
+      </div>
     );
   }
   return (
@@ -111,24 +123,36 @@ function Devices({ orgs }: { orgs: Me["orgs"] }) {
                   </div>,
                 ]
               : []),
-            device.isLinked ? (
+            <div className="flex items-center justify-end gap-3">
+              {device.isLinked ? (
+                <Button
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Unlink ${device.name}? Usage it already uploaded is kept, and stays shared.`)) {
+                      remove.mutate({ method: "DELETE", path: `/devices/${device.id}` });
+                    }
+                  }}
+                >
+                  Unlink
+                </Button>
+              ) : (
+                "Unlinked"
+              )}
               <Button
-                disabled={unlink.isPending}
+                disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(`Unlink ${device.name}? Usage it already uploaded is kept, and stays shared.`)) {
-                    unlink.mutate({ method: "DELETE", path: `/devices/${device.id}` });
+                  if (window.confirm(`Delete ${device.name} and all usage it uploaded? This cannot be undone.`)) {
+                    remove.mutate({ method: "DELETE", path: `/devices/${device.id}/usage` });
                   }
                 }}
               >
-                Unlink
+                Delete
               </Button>
-            ) : (
-              "Unlinked"
-            ),
+            </div>,
           ],
         }))}
       />
-      {unlink.isError && <ErrorMessage>{describeError(unlink.error)}</ErrorMessage>}
+      {remove.isError && <ErrorMessage>{describeError(remove.error)}</ErrorMessage>}
     </>
   );
 }
@@ -188,7 +212,7 @@ export function UsagePage() {
         <UsageTable days={days} />
       </section>
       <div id="devices">
-        <Section title="Linked devices">
+        <Section title="Devices">
           <Devices orgs={me.data?.orgs ?? []} />
         </Section>
       </div>

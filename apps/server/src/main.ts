@@ -1,10 +1,11 @@
 // Production entry point: serves the API and the built site from one process.
 import { serve } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
 import * as z from "zod";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
+import { cleanUpDaily } from "./cleanUp.js";
 import { openDatabase } from "./db/database.js";
+import { serveSite } from "./site.js";
 
 const environment = z
   .object({
@@ -38,12 +39,15 @@ const app = createApp(database, auth, {
       ? "any"
       : environment.ORG_CREATORS.split(",").map((email) => email.trim().toLowerCase()),
 });
-app.use(serveStatic({ root: environment.SITE_DIRECTORY }));
-app.get("*", serveStatic({ root: environment.SITE_DIRECTORY, path: "index.html" }));
+serveSite(app, environment.SITE_DIRECTORY);
 
 const server = serve({ fetch: app.fetch, port: environment.PORT }, () =>
   console.log(`tokencount listening on port ${environment.PORT}`),
 );
+const stopCleaningUp = cleanUpDaily(database);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => server.close(() => database.$client.close()));
+  process.once(signal, () => {
+    stopCleaningUp();
+    server.close(() => database.$client.close());
+  });
 }

@@ -37,7 +37,7 @@ export interface DeviceSummary {
   name: string;
   createdAt: string;
   lastSyncAt: string | null;
-  /** An unlinked device stays listed while its past usage is still shared. */
+  /** An unlinked device stays listed until its past usage is deleted. */
   isLinked: boolean;
   sharedWith: { orgId: string; sharedSince: string }[];
 }
@@ -107,6 +107,18 @@ export interface InvitePreview {
 export const PERIODS = ["today", "week", "month", "30days", "all"] as const;
 export type Period = (typeof PERIODS)[number];
 
+/** Which usage to look at: a named period, or whole days in the group's timezone, both included. */
+export type UsageQuery = ({ period: Period } | { from: string; to: string }) & { model?: string; app?: string };
+
+/** An hour of someone's usage that is too high to be true. Only managers see these. */
+export interface UnusualHour {
+  name: string;
+  hour: string;
+  reason: "too_much_per_response" | "too_much_per_hour";
+  tokens: number;
+  responses: number;
+}
+
 export interface UsageTotals {
   /** API-equivalent US dollars. Leaves out usage without a known price. */
   cost: number;
@@ -160,4 +172,7 @@ export interface GroupUsage {
   };
   models: { name: string; usage: UsageTotals }[];
   apps: { name: string; usage: UsageTotals }[];
+  /** What the period can be filtered by, whatever filter is active now. */
+  filters: { models: string[]; apps: string[] };
+  unusualHours: UnusualHour[];
 }

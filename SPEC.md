@@ -75,8 +75,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - **Leaderboard on every group page:**
   - **Metric toggle:** API-equivalent cost (the default), or raw tokens.
   - **Token breakdown:** split by type (input, output, cache read, cache write, reasoning).
-  - **Time windows:** today, this week, this month, last 30 days or all time, in the group's timezone. Custom ranges come later.
-  - **Filters (later):** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
+  - **Time windows:** today, this week, this month, last 30 days or all time, in the group's timezone. Or any range of days.
+  - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
   - **Ranking modes:** individual ranking, and ranking by subgroup (department against department).
 - **Overview on every group page:**
   - totals and trend over time
