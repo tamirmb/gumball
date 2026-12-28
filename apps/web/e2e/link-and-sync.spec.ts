@@ -71,7 +71,19 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await page.getByRole("link", { name: "Go to my usage" }).click();
   const totals = page.locator(".tiles");
   await expect(totals).toContainText("1,234Responses1Active days1");
+  await page.getByRole("button", { name: "1 day" }).click();
+  await expect(page.getByText("Last 24 hours")).toBeVisible();
+  await expect(totals).toContainText("1,234Responses1Active days1");
+  await page.getByText("Show by day").click();
   await expect(page.getByRole("cell", { name: "Opus 5.5" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Opus 5.5 100.0%" })).toBeVisible();
+  await expect(page.getByRole("figure").getByRole("listitem")).toContainText("Opus 5.5Anthropic1.2K100.0%");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export image" }).click();
+  expect((await download).suggestedFilename()).toBe("tokencount-1-day.png");
+  const image = readFileSync(await (await download).path());
+  // A PNG states its width and height right after its signature.
+  expect([image.toString("latin1", 1, 4), image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual(["PNG", 2400, 1490]);
 
   writeTranscript(234, 766);
   await run("sync");

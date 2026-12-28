@@ -211,7 +211,7 @@ Anyone can set a nickname that members see on leaderboards instead of their name
 
 - Sign-in, invite acceptance, device approval
 - Group, the same page at every level: leaderboard, overview, people and invites, settings
-- My usage: totals and linked devices
+- My usage: totals, models with an image to share, and linked devices
 - My groups: every group you are in or can join, and creating a new one
 - CSV export for managers: one line per person, day, model and app
 - Account: data export and deletion

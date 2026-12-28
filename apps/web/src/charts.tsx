@@ -2,7 +2,7 @@
 import type { GroupUsage, UsageTotals } from "@tokencount/shared";
 import { useState, type ReactNode } from "react";
 import { Table } from "./components.js";
-import { formatCount, formatTick, formatTokens, formatUsage, valueOf } from "./format.js";
+import { formatCount, formatShare, formatTick, formatTokens, formatUsage, valueOf } from "./format.js";
 import type { Metric } from "./groupView.js";
 
 type Trend = GroupUsage["trend"];
@@ -140,11 +140,10 @@ export function KindStrip({ usage }: { usage: UsageTotals }) {
     { name: "Input", value: usage.inputTokens },
   ].map((kind, index) => ({ ...kind, color: `var(--kind-${index + 1})` }));
   const total = kinds.reduce((sum, { value }) => sum + value, 0) || 1;
-  const formatShare = (value: number) => `${((value / total) * 100).toFixed(1)}%`;
   return (
     <figure className="stack-2">
       <figcaption><h3>Kinds of token</h3></figcaption>
-      <div className="strip" role="img" aria-label={kinds.map(({ name, value }) => `${name} ${formatShare(value)}`).join(", ")}>
+      <div className="strip" role="img" aria-label={kinds.map(({ name, value }) => `${name} ${formatShare(value, total)}`).join(", ")}>
         {kinds.filter(({ value }) => value > 0).map(({ name, value, color }) => (
           <span key={name} style={{ flex: `${value / total} 1 0`, background: color }} />
         ))}
@@ -154,7 +153,7 @@ export function KindStrip({ usage }: { usage: UsageTotals }) {
           <li key={name}>
             <div>
               <span><i className="swatch" style={{ background: color }} />{name}</span>
-              <span className="num">{formatTokens(value)} <span className="muted">{formatShare(value)}</span></span>
+              <span className="num">{formatTokens(value)} <span className="muted">{formatShare(value, total)}</span></span>
             </div>
           </li>
         ))}

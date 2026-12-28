@@ -109,6 +109,9 @@ svg[stroke="currentColor"] { stroke-width: 2.7; }
 .bar > span { background-size: 12px 12px; }
 .bars li > div { font-weight: 700; }
 .strip { height: 44px; }
+.gauge path { stroke-width: 4px; }
+.gauge p b { font-weight: 900; }
+.logo { width: 48px; height: 48px; border-width: 3px; }
 .swatch { width: 16px; height: 16px; border-width: 2px; vertical-align: -2px; }
 .chart .cols span:not(.hidden) { background-position: left bottom; background-size: 12px 12px; }
 .chart { color: var(--ink); }

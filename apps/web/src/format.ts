@@ -9,6 +9,7 @@ const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maxi
 
 export const formatCount = (value: number) => value.toLocaleString("en-US");
 export const formatTokens = (value: number) => compactNumber.format(value);
+export const formatShare = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`;
 export const valueOf = (usage: UsageTotals, metric: Metric) => usage[metric];
 
 /** Unknown prices are named, so that they never look like free usage. */

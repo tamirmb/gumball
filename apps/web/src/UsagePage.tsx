@@ -7,10 +7,11 @@ import { Button, Empty, ErrorMessage, Loading, Section, Select, Switch, Table, T
 import { CopyButton, useFeedback } from "./feedback.js";
 import { formatApp, formatCount, formatModel, formatTokens } from "./format.js";
 import { Layout } from "./Layout.js";
+import { ModelBreakdown } from "./ModelBreakdown.js";
 import { describeError, useChange, useDevices, useMe } from "./queries.js";
-import { groupByDay } from "./usage.js";
+import { groupByDay, groupByModel } from "./usage.js";
 
-const PERIOD_NAMES = { "7": "7 days", "30": "30 days", "90": "90 days" };
+const PERIOD_NAMES = { "1": "1 day", "7": "7 days", "30": "30 days", "90": "90 days" };
 const ROWS_AT_FIRST = 8;
 const DAY = 86_400_000;
 
@@ -35,29 +36,36 @@ function Usage({ days, hasDevices }: { days: number; hasDevices: boolean }) {
     );
   }
   const tokens = rows.reduce((sum, row) => sum + row.total, 0);
+  const highlights = [
+    // The exact number is there to check a sync against.
+    { label: "Tokens", value: formatTokens(tokens), note: tokens >= 1000 ? formatCount(tokens) : undefined },
+    { label: "Responses", value: formatCount(rows.reduce((sum, row) => sum + row.responses, 0)) },
+    { label: "Active days", value: formatCount(new Set(rows.map(({ day }) => day)).size) },
+  ];
   return (
     <>
       <dl className="tiles three">
-        {/* The exact number is there to check a sync against. */}
-        <Tile label="Tokens" value={formatTokens(tokens)} note={tokens >= 1000 && formatCount(tokens)} />
-        <Tile label="Responses" value={formatCount(rows.reduce((sum, row) => sum + row.responses, 0))} />
-        <Tile label="Active days" value={formatCount(new Set(rows.map(({ day }) => day)).size)} />
+        {highlights.map((highlight) => <Tile key={highlight.label} {...highlight} />)}
       </dl>
-      <Table
-        kind="sticky"
-        headers={["Day", "Model", "App", "Responses", "Input", "Output", "Cache read", "Cache write", "Total"]}
-        textColumns={3}
-        rows={(showsAll ? rows : rows.slice(0, ROWS_AT_FIRST)).map((row) => ({
-          key: row.key,
-          cells: [
-            row.day, formatModel(row.model), formatApp(row.entrypoint),
-            ...[row.responses, row.input, row.output, row.cacheRead, row.cacheWrite, row.total].map(formatCount),
-          ],
-        }))}
-      />
-      {!showsAll && rows.length > ROWS_AT_FIRST && (
-        <Button onClick={() => setShowsAll(true)}>Show all {rows.length} rows</Button>
-      )}
+      <ModelBreakdown models={groupByModel(rows)} days={days} highlights={highlights} />
+      <details className="stack-2">
+        <summary>Show by day</summary>
+        <Table
+          kind="sticky"
+          headers={["Day", "Model", "App", "Responses", "Input", "Output", "Cache read", "Cache write", "Total"]}
+          textColumns={3}
+          rows={(showsAll ? rows : rows.slice(0, ROWS_AT_FIRST)).map((row) => ({
+            key: row.key,
+            cells: [
+              row.day, formatModel(row.model), formatApp(row.entrypoint),
+              ...[row.responses, row.input, row.output, row.cacheRead, row.cacheWrite, row.total].map(formatCount),
+            ],
+          }))}
+        />
+        {!showsAll && rows.length > ROWS_AT_FIRST && (
+          <Button onClick={() => setShowsAll(true)}>Show all {rows.length} rows</Button>
+        )}
+      </details>
     </>
   );
 }
