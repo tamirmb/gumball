@@ -1,0 +1,9 @@
+{
+  "name": "tokencount",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "pnpm -r --parallel test",
+    "typecheck": "pnpm -r --parallel typecheck"
+  }
+}

@@ -169,8 +169,8 @@ The first owner is named in server config. Org creation can be switched off, whi
 
 1. `login` starts Better Auth's device flow and opens the browser.
 2. The user signs in, checks the code and chooses which org this device shares with, and whether to include the last 30 days.
-3. Better Auth gives the collector a **full session token**.
-4. The collector exchanges it for our own **device token** and ends that session.
+3. The collector polls our `/api/v1/device/token`. The server redeems the approved code itself, creates a **device token**, ends the temporary session and returns only the device token.
+4. Better Auth's own `/device/token` endpoint is disabled, because it would hand the collector a **full session token**.
 
 A device token can only upload usage and read its own sync status. It is stored hashed on the server, and in a file only the user can read on their machine. Users can revoke it from the site.
 
@@ -227,7 +227,7 @@ These run inside the app and are safe to run twice:
 
 ## 13. Build order
 
-1. **Prove device login** with Better Auth and SQLite
+1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server
 3. **Upload and "my usage"**, then deploy to the VPS with backups
 4. **Orgs, groups, invites and permissions**
