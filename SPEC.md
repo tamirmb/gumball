@@ -5,12 +5,12 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Goals and phasing
 
 - **Phase 1 (MVP):** company visibility. Group leaderboards and dashboards for the Claude suite, with data from local log parsing. Hosted on a VPS.
-- **Phase 2:** public competition. Unlisted and public boards, cross-org friend groups, engagement features.
+- **Phase 2:** public competition. Unlisted and public boards, engagement features.
 - **Later:** OpenTelemetry ingest, other agents (Codex, OpenCode, Cursor, Gemini CLI), vendor admin API connectors, personal heatmap, self-hosted release.
 
 ## Design constraints
 
-- **Multi-tenant from day one.** A user identity exists independently of any org, so the same person can later join their company and a friends group.
+- **Multi-tenant from day one.** A user identity exists independently of any group, so the same person can later join their company and a friends group.
 - **Self-hostable later.** No hard dependency on a proprietary cloud service. Everything runs in containers, with a standard database, config through env vars, and generic OIDC for auth.
 - **Numbers only.** No prompts, code, file contents or raw paths ever leave the user's machine.
 - **The server is the source of truth for cost.** The client sends token counts. The server computes cost from a versioned model price table.
@@ -53,9 +53,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Core entities
 
 - **User:** identity, devices, display name, and privacy settings.
-- **Organization:** the tenant. Has a domain-restricted signup option.
-- **Group:** nested inside an org (department, then team). A user can belong to several groups.
-- **Leaderboard:** belongs to a group. Has a metric mode, a default window, filters and visibility.
+- **Group:** the only thing people create. A top-level group (a company, or a circle of friends) can contain subgroups, such as departments and teams. Top-level groups never see each other's data.
+- **Leaderboard and overview:** parts of every group's page, not things to create, name or save.
 - **Usage bucket:** hourly aggregated usage for one session, model and entrypoint. Tied to a user and a device, and tagged with its source.
 
 ## Authentication
@@ -67,26 +66,26 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Group features (MVP focus)
 
 - **Group management:**
-  - create orgs, invite links, and domain-restricted auto-join
-  - **Departments and teams are created and managed in the web UI:**
-    - Admins create and nest groups and assign members.
-    - A group can optionally let members join it themselves.
+  - create groups, invite links, and domain-restricted auto-join
+  - **Subgroups are created and managed in the web UI:**
+    - Admins create and nest subgroups and assign members.
+    - A subgroup can optionally let members join it themselves.
   - No CSV import or directory sync in the MVP.
-- **Roles:** org owner, org admin, group admin, member.
-- **Leaderboards:**
-  - **Metric toggle per board:** API-equivalent cost (the default), or raw tokens.
+- **Roles:** owner, admin and member of a top-level group, plus subgroup admins.
+- **Leaderboard on every group page:**
+  - **Metric toggle:** API-equivalent cost (the default), or raw tokens.
   - **Token breakdown:** split by type (input, output, cache read, cache write, reasoning).
   - **Time windows:** today, week, month, all-time, or custom. Computed in the group's timezone.
   - **Filters:** by entrypoint (CLI, VS Code, desktop, and so on) and by model.
-  - **Ranking modes:** individual ranking, and roll-up ranking by subgroup (department against department).
-- **Group dashboard:**
+  - **Ranking modes:** individual ranking, and ranking by subgroup (department against department).
+- **Overview on every group page:**
   - totals and trend over time
   - adoption: active users out of members, per day and per week
   - entrypoint mix and model mix
   - sessions, messages and active days per member
-- **Visibility (MVP):** private (invite only) and org-wide. Unlisted and public come in Phase 2.
+- **Visibility (MVP):** everyone in a top-level group can open its page and the pages of its subgroups. Nobody else can. Unlisted and public come in Phase 2.
 - **Member privacy:**
-  - opt in once per device and org, when linking the device. It then covers every group the member belongs to in that org.
+  - opt in once per device and top-level group, when linking the device. The answer covers its subgroups too.
   - sharing starts at approval, with a checkbox to include the previous 30 days
   - pseudonymous display option
   - per-group setting for whether individual rows or only aggregates are shown to members (admins always see individuals)
@@ -107,7 +106,8 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - OpenTelemetry ingest
 - Non-Claude agents
 - Vendor admin API connector
-- Public and unlisted boards, cross-org friend groups
+- Public and unlisted leaderboards
+- Saved leaderboard views
 - Self-hosted packaging
 
 ## Resolved decisions

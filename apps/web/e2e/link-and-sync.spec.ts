@@ -48,12 +48,12 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   const code = /this code: (\S+)/.exec(output)![1]!;
 
   await page.goto(url);
-  await page.getByRole("link", { name: "Sign in as a local test user" }).click();
+  await page.getByRole("link", { name: "Riley" }).click();
   await expect(page.getByLabel("Login code")).toHaveValue(code);
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("heading", { name: "Device linked" })).toBeVisible();
   expect(await finished).toBe(0);
-  expect(output).toContain("Linked to dev@example.com");
+  expect(output).toContain("Linked to riley@example.com");
 
   expect(await run("sync")).toContain("Uploaded 1 hourly totals");
   expect(await run("sync")).toContain("Already up to date");
@@ -77,7 +77,7 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
 
 test("a made-up code is refused", async ({ page }) => {
   await page.goto("/device?user_code=ABCD2345");
-  await page.getByRole("link", { name: "Sign in as a local test user" }).click();
+  await page.getByRole("link", { name: "Riley" }).click();
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("alert")).toContainText("not valid");
 });

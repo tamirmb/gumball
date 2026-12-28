@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { COLLECTOR_CLIENT_ID, createAuth } from "../src/auth.js";
 import { openDatabase, type AppDatabase } from "../src/db/database.js";
+import type { ShareChoice } from "../src/devices.js";
 
 const BASE_URL = "http://localhost:3000";
 let directory: string;
@@ -29,6 +30,7 @@ beforeEach(() => {
       googleClientSecret: "test-client-secret",
       googleHostedDomain: "example.com",
     }),
+    { baseUrl: BASE_URL, orgCreators: ["sam@example.com", "olga@example.com"] },
   );
   // Stands in for Google's token endpoint. Any other outbound request fails the test.
   vi.stubGlobal("fetch", async (input: string | URL | Request) => {
@@ -88,10 +90,12 @@ export async function startLogin() {
   return (await response.json()) as { device_code: string; user_code: string };
 }
 
-export async function decide(userCode: string, cookie: string, decision: "approve" | "deny") {
+export async function decide(userCode: string, cookie: string, decision: "approve" | "deny", shares: ShareChoice[] = []) {
   const claim = await send("GET", `/api/auth/device?user_code=${userCode}`, undefined, { Cookie: cookie });
   expect(claim.status).toBe(200);
-  return send("POST", `/api/auth/device/${decision}`, { userCode }, { Cookie: cookie });
+  return decision === "approve"
+    ? send("POST", "/api/v1/device/approve", { userCode, shares }, { Cookie: cookie })
+    : send("POST", "/api/auth/device/deny", { userCode }, { Cookie: cookie });
 }
 
 export function poll(code: string) {
@@ -102,9 +106,9 @@ export function status(token: string) {
   return send("GET", "/api/v1/collector/status", undefined, { Authorization: `Bearer ${token}` });
 }
 
-export async function linkDevice(cookie: string) {
+export async function linkDevice(cookie: string, shares: ShareChoice[] = []) {
   const login = await startLogin();
-  expect((await decide(login.user_code, cookie, "approve")).status).toBe(200);
+  expect((await decide(login.user_code, cookie, "approve", shares)).status).toBe(204);
   const response = await poll(login.device_code);
   expect(response.status).toBe(200);
   return (await response.json()) as { deviceId: string; deviceToken: string };

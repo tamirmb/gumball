@@ -1,8 +1,12 @@
-import type { DeviceSummary, HourlyUsage } from "@tokencount/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DeviceSummary, HourlyUsage, Me } from "@tokencount/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { request, type BrowserSession } from "./api.js";
-import { Button, ErrorMessage, Table } from "./components.js";
+import { request } from "./api.js";
+import { Button, ErrorMessage, Section, Select, Table } from "./components.js";
+import { Layout } from "./Layout.js";
+import { LeaveGroup } from "./GroupSettings.js";
+import { describeError, useChange, useDevices, useMe, useSession } from "./queries.js";
 import { groupByDay } from "./usage.js";
 
 const formatNumber = (value: number) => value.toLocaleString();
@@ -44,90 +48,150 @@ function UsageTable({ days }: { days: number }) {
   );
 }
 
-function Devices() {
-  const queryClient = useQueryClient();
-  const devices = useQuery({
-    queryKey: ["devices"],
-    queryFn: () => request<DeviceSummary[]>("GET", "/api/v1/me/devices"),
-  });
-  const unlink = useMutation({
-    mutationFn: (id: string) => request("DELETE", `/api/v1/devices/${id}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["devices"] }),
-  });
+function SharingSelect({ device, org }: { device: DeviceSummary; org: { id: string; name: string } }) {
+  const change = useChange();
+  const share = device.sharedWith.find(({ orgId }) => orgId === org.id);
+  const path = `/devices/${device.id}/shares/${org.id}`;
+  const update = (choice: string) => {
+    if (choice === "private") {
+      if (window.confirm(`Stop sharing ${device.name}? ${org.name} will no longer see any usage from it.`)) {
+        change.mutate({ method: "DELETE", path });
+      }
+      return;
+    }
+    change.mutate({ method: "PUT", path, body: { includeHistory: choice === "history" } });
+  };
+  return (
+    <label className="flex items-center gap-2">
+      {org.name}
+      <Select
+        value={share ? "shared" : "private"}
+        disabled={change.isPending}
+        onChange={(event) => update(event.target.value)}
+      >
+        <option value="private">Not shared</option>
+        {share && <option value="shared">Shared since {new Date(share.sharedSince).toLocaleDateString()}</option>}
+        {!share && device.isLinked && <option value="now">Share from now on</option>}
+        {!share && device.isLinked && <option value="history">Share, including the last 30 days</option>}
+      </Select>
+      {change.isError && <ErrorMessage>{describeError(change.error)}</ErrorMessage>}
+    </label>
+  );
+}
+
+function Devices({ orgs }: { orgs: Me["orgs"] }) {
+  const devices = useDevices();
+  const unlink = useChange();
   if (devices.isPending) return <p className="text-sm">Loading devices…</p>;
   if (devices.isError) return <ErrorMessage>Your devices could not be loaded. Reload to try again.</ErrorMessage>;
+  if (devices.data.length === 0) {
+    return (
+      <p className="text-sm">
+        No linked devices. On your computer, run <code>tokencount login --server {window.location.origin}</code>
+      </p>
+    );
+  }
   return (
     <>
-      {devices.data.length === 0 ? (
-        <p className="text-sm">
-          No linked devices. On your computer, run <code>tokencount login --server {window.location.origin}</code>
-        </p>
-      ) : (
-        <Table
-          headers={["Name", "Linked", "Last sync", ""]}
-          textColumns={3}
-          rows={devices.data.map((device) => ({
-            key: device.id,
-            cells: [
-              device.name,
-              formatTime(device.createdAt),
-              formatTime(device.lastSyncAt),
+      <Table
+        headers={["Name", "Last sync", ...(orgs.length > 0 ? ["Sharing"] : []), ""]}
+        textColumns={orgs.length > 0 ? 3 : 2}
+        rows={devices.data.map((device) => ({
+          key: device.id,
+          cells: [
+            device.name,
+            formatTime(device.lastSyncAt),
+            ...(orgs.length > 0
+              ? [
+                  <div className="space-y-2">
+                    {orgs.map((org) => (
+                      <SharingSelect key={org.id} device={device} org={org} />
+                    ))}
+                  </div>,
+                ]
+              : []),
+            device.isLinked ? (
               <Button
                 disabled={unlink.isPending}
                 onClick={() => {
-                  if (window.confirm(`Unlink ${device.name}? Usage it already uploaded is kept.`)) {
-                    unlink.mutate(device.id);
+                  if (window.confirm(`Unlink ${device.name}? Usage it already uploaded is kept, and stays shared.`)) {
+                    unlink.mutate({ method: "DELETE", path: `/devices/${device.id}` });
                   }
                 }}
               >
                 Unlink
-              </Button>,
-            ],
-          }))}
-        />
-      )}
-      {unlink.isError && <ErrorMessage>The device could not be unlinked. Please try again.</ErrorMessage>}
+              </Button>
+            ) : (
+              "Unlinked"
+            ),
+          ],
+        }))}
+      />
+      {unlink.isError && <ErrorMessage>{describeError(unlink.error)}</ErrorMessage>}
     </>
   );
 }
 
-export function UsagePage({ session }: { session: BrowserSession }) {
-  const [days, setDays] = useState(30);
-  const signOut = useMutation({
-    mutationFn: () => request("POST", "/api/auth/sign-out", {}),
-    onSuccess: () => window.location.assign("/"),
-  });
+function Groups({ me, userId }: { me: Me; userId: string }) {
+  const join = useChange();
+  if (me.orgs.length === 0 && me.joinableOrgs.length === 0) return null;
   return (
-    <div className="mx-auto max-w-5xl space-y-10 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-semibold">tokencount</span>
-        <div className="flex items-center gap-4 text-sm">
-          {session.user.email}
-          <Button disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-            Sign out
-          </Button>
-        </div>
-      </header>
+    <Section title="Groups">
+      <Table
+        headers={["Name", ""]}
+        textColumns={1}
+        rows={[
+          ...me.orgs.map((org) => ({
+            key: org.id,
+            cells: [
+              <Link className="underline" to="/groups/$orgId" params={{ orgId: org.id }}>
+                {org.name}
+              </Link>,
+              <LeaveGroup orgId={org.id} name={org.name} userId={userId} />,
+            ],
+          })),
+          ...me.joinableOrgs.map((org) => ({
+            key: org.id,
+            cells: [
+              org.name,
+              <Button
+                disabled={join.isPending}
+                onClick={() => join.mutate({ method: "POST", path: `/orgs/${org.id}/join` })}
+              >
+                Join {org.name}
+              </Button>,
+            ],
+          })),
+        ]}
+      />
+      {join.isError && <ErrorMessage>{describeError(join.error)}</ErrorMessage>}
+    </Section>
+  );
+}
+
+export function UsagePage() {
+  const [days, setDays] = useState(30);
+  const me = useMe();
+  const session = useSession();
+  return (
+    <Layout>
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">My usage</h1>
-          <select
-            aria-label="Period"
-            className="rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
-            value={days}
-            onChange={(event) => setDays(Number(event.target.value))}
-          >
+          <Select aria-label="Period" value={days} onChange={(event) => setDays(Number(event.target.value))}>
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
-          </select>
+          </Select>
         </div>
         <UsageTable days={days} />
       </section>
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Linked devices</h2>
-        <Devices />
-      </section>
-    </div>
+      <div id="devices">
+        <Section title="Linked devices">
+          <Devices orgs={me.data?.orgs ?? []} />
+        </Section>
+      </div>
+      {me.data && session.data && <Groups me={me.data} userId={session.data.user.id} />}
+    </Layout>
   );
 }

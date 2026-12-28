@@ -16,5 +16,5 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 }
 
 export interface BrowserSession {
-  user: { name: string; email: string };
+  user: { id: string; name: string; email: string };
 }

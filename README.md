@@ -13,7 +13,7 @@ pnpm collector login --server http://localhost:5173     # in a second terminal
 pnpm collector sync
 ```
 
-Choose "Sign in as a local test user" on the sign-in page. The local database is `apps/server/data/dev.db`.
+The sign-in page offers three local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
 
 ## Checks
 

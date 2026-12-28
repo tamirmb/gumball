@@ -17,6 +17,8 @@ const environment = z
     GOOGLE_CLIENT_SECRET: z.string().min(1),
     /** Company Workspace domain, or "any" to deliberately allow every Google account. */
     GOOGLE_HOSTED_DOMAIN: z.string().min(1),
+    /** Comma-separated emails that may create orgs, or "any". */
+    ORG_CREATORS: z.string().min(1),
   })
   .parse(process.env);
 
@@ -29,7 +31,13 @@ const auth = createAuth(database, {
   googleHostedDomain:
     environment.GOOGLE_HOSTED_DOMAIN === "any" ? undefined : environment.GOOGLE_HOSTED_DOMAIN,
 });
-const app = createApp(database, auth);
+const app = createApp(database, auth, {
+  baseUrl: environment.BASE_URL,
+  orgCreators:
+    environment.ORG_CREATORS === "any"
+      ? "any"
+      : environment.ORG_CREATORS.split(",").map((email) => email.trim().toLowerCase()),
+});
 app.use(serveStatic({ root: environment.SITE_DIRECTORY }));
 app.get("*", serveStatic({ root: environment.SITE_DIRECTORY, path: "index.html" }));
 

@@ -1,18 +1,29 @@
 import {
   usageUploadSchema,
   type CollectorStatus,
-  type DeviceSummary,
   type LinkedDevice,
 } from "@tokencount/shared";
 import { APIError } from "better-auth/api";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import * as z from "zod";
 import { COLLECTOR_CLIENT_ID, type Auth } from "./auth.js";
 import type { AppDatabase } from "./db/database.js";
-import { createDevice, findActiveDevice, listActiveDevices, revokeDevice } from "./devices.js";
+import {
+  createDevice,
+  findActiveDevice,
+  listDevices,
+  loadShareChoices,
+  revokeDevice,
+  saveShareChoices,
+  shareDevice,
+  stopSharingDevice,
+} from "./devices.js";
+import { forbidden, RequestError } from "./errors.js";
+import { createOrgRoutes, readBody, type UserEnvironment } from "./orgRoutes.js";
 import { listHourlyUsage, storeUsage } from "./usage.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
@@ -22,11 +33,25 @@ const deviceTokenRequest = z.object({
   deviceName: z.string().trim().min(1).max(100),
 });
 
+const deviceApproval = z.strictObject({
+  userCode: z.string().min(1).max(191),
+  shares: z
+    .array(z.strictObject({ orgId: z.string().min(1).max(100), includeHistory: z.boolean() }))
+    .max(50),
+});
+
 const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
+
+export interface AppConfig {
+  baseUrl: string;
+  /** Emails allowed to create orgs, in lower case, or "any". */
+  orgCreators: string[] | "any";
+}
 
 type ActiveDevice = NonNullable<ReturnType<typeof findActiveDevice>>;
 
-export function createApp(database: AppDatabase, auth: Auth) {
+export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) {
+  const siteOrigin = new URL(config.baseUrl).origin;
   const app = new Hono();
 
   /** For the collector: requires an upload-only device token. */
@@ -41,10 +66,12 @@ export function createApp(database: AppDatabase, auth: Auth) {
   );
 
   /** For the site: requires a browser session. */
-  const requireUser = createMiddleware<{ Variables: { userId: string } }>(async (context, next) => {
+  const requireUser = createMiddleware<UserEnvironment>(async (context, next) => {
+    // Browsers always send Origin with changes, so another site cannot act for the user.
+    if (context.req.method !== "GET" && context.req.header("Origin") !== siteOrigin) throw forbidden();
     const session = await auth.api.getSession({ headers: context.req.raw.headers });
     if (!session) return context.json({ error: "unauthorized" }, 401);
-    context.set("userId", session.user.id);
+    context.set("user", session.user);
     await next();
   });
 
@@ -67,6 +94,7 @@ export function createApp(database: AppDatabase, auth: Auth) {
     const request = deviceTokenRequest.safeParse(await context.req.json().catch(() => null));
     if (!request.success) return context.json({ error: "invalid_request" }, 400);
 
+    const shares = loadShareChoices(database, request.data.deviceCode);
     let sessionToken: string;
     try {
       const redeemed = await auth.api.deviceToken({
@@ -90,7 +118,7 @@ export function createApp(database: AppDatabase, auth: Auth) {
     try {
       const found = await internalAdapter.findSession(sessionToken);
       if (!found) throw new Error("Redeemed device code has no session");
-      const device = createDevice(database, found.user.id, request.data.deviceName);
+      const device = createDevice(database, found.user.id, request.data.deviceName, shares);
       return context.json({
         deviceId: device.id,
         deviceToken: device.token,
@@ -127,27 +155,66 @@ export function createApp(database: AppDatabase, auth: Auth) {
     const query = usageQuery.safeParse(context.req.query());
     if (!query.success) return context.json({ error: "invalid_request" }, 400);
     const since = new Date(Date.now() - query.data.days * DAY_IN_MILLISECONDS);
-    return context.json(listHourlyUsage(database, context.get("userId"), since));
+    return context.json(listHourlyUsage(database, context.get("user").id, since));
   });
 
   app.get("/api/v1/me/devices", requireUser, (context) =>
-    context.json(
-      listActiveDevices(database, context.get("userId")).map(
-        (device): DeviceSummary => ({
-          id: device.id,
-          name: device.name,
-          createdAt: device.createdAt.toISOString(),
-          lastSyncAt: device.lastSyncAt?.toISOString() ?? null,
-        }),
-      ),
-    ),
+    context.json(listDevices(database, context.get("user").id)),
   );
 
+  // Approving goes through here instead of Better Auth's own endpoint, so the
+  // person's sharing choices are always recorded with the approval.
+  app.post("/api/v1/device/approve", requireUser, async (context) => {
+    const input = await readBody(context, deviceApproval);
+    const userCode = input.userCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    const { headers } = context.req.raw;
+    try {
+      await auth.api.deviceVerify({ query: { user_code: userCode }, headers });
+      saveShareChoices(database, context.get("user").id, userCode, input.shares);
+      await auth.api.deviceApprove({ body: { userCode }, headers });
+    } catch (error) {
+      if (error instanceof APIError && error.statusCode < 500) {
+        throw new RequestError(400, String(error.body?.error ?? "invalid_request"));
+      }
+      throw error;
+    }
+    return context.body(null, 204);
+  });
+
+  app.put("/api/v1/devices/:id/shares/:orgId", requireUser, async (context) => {
+    const { includeHistory } = await readBody(context, z.strictObject({ includeHistory: z.boolean() }));
+    const { id, orgId } = context.req.param();
+    shareDevice(database, context.get("user").id, id, { orgId, includeHistory });
+    return context.body(null, 204);
+  });
+
+  app.delete("/api/v1/devices/:id/shares/:orgId", requireUser, (context) => {
+    const { id, orgId } = context.req.param();
+    stopSharingDevice(database, context.get("user").id, id, orgId);
+    return context.body(null, 204);
+  });
+
   app.delete("/api/v1/devices/:id", requireUser, (context) => {
-    if (!revokeDevice(database, context.get("userId"), context.req.param("id"))) {
+    if (!revokeDevice(database, context.get("user").id, context.req.param("id"))) {
       return context.json({ error: "not_found" }, 404);
     }
     return context.body(null, 204);
+  });
+
+  app.route(
+    "/api/v1",
+    createOrgRoutes(
+      database,
+      requireUser,
+      (email) => config.orgCreators === "any" || config.orgCreators.includes(email.toLowerCase()),
+    ),
+  );
+
+  app.onError((error, context) => {
+    if (error instanceof RequestError) return context.json({ error: error.code }, error.status);
+    if (error instanceof HTTPException) return error.getResponse();
+    console.error(error);
+    return context.json({ error: "internal_error" }, 500);
   });
 
   app.all("/api/*", (context) => context.json({ error: "not_found" }, 404));

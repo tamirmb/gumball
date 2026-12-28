@@ -25,7 +25,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Tailwind, shadcn/ui, Recharts, Playwright
+- **Site:** React, Vite, TanStack Router and Query, Tailwind, Recharts (with the dashboards), Playwright. Components are hand-written for now; shadcn/ui can come in when dialogs or richer controls are needed.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
@@ -122,17 +122,19 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 
 Better Auth owns its tables for users, sign-in accounts, sessions and device codes. We own:
 
-- **orgs:** name, timezone, allowed Google domain
-- **org_members:** org, user, role (owner, admin, member), pseudonym
-- **groups:** org, parent group, name, optional timezone, allows self-join, shows individuals
-- **group_members:** group, user, role (admin, member)
-- **invites:** org, optional group, hashed token, expiry, remaining uses
-- **devices:** user, name, hashed token, collector version, last sync, revoked date
-- **device_shares:** device, org, start date (approval time, or 30 days earlier if the user ticks "include the last 30 days")
-- **usage_buckets:** the fields in section 4, plus user, device, source, flag, cost and price version
-- **leaderboards:** group, name, metric, time window, filters, rank by (member or subgroup), visibility
+The site only speaks of groups and subgroups. In the code, a top-level group is an **org**: the boundary that keeps one company or circle of friends from seeing another's data.
 
-Every org gets a root group containing all of its members. Boards always attach to a group, so "whole company" is not a special case.
+- **orgs:** name, allowed Google domain (timezone comes with leaderboards)
+- **org_members:** org, user, role (owner, admin, member) (pseudonym comes with leaderboards)
+- **groups:** org, parent group, name, allows self-join (timezone and "shows individuals" come with leaderboards)
+- **group_members:** group, user, role (admin, member)
+- **invites:** org, group (the root group for a top-level invite), hashed token, expiry, remaining uses
+- **devices:** user, name, hashed token, collector version, last sync, revoked date
+- **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
+- **pending_device_shares:** the choices made while approving a login, until the collector picks it up
+- **usage_buckets:** the fields in section 4, plus user, device, source, flag, cost and price version
+
+Every org gets a root group containing all of its members. Its membership is implied, not stored, and the site shows it under the org's name. Foreign keys include the org ID, so the database itself rejects links between orgs. Leaderboards and overviews are queries over a group, not stored, so "whole company" is not a special case.
 
 Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 
@@ -147,7 +149,7 @@ Prices live in a versioned file in the repo, by model, speed and effective date.
 
 ## 7. Leaderboard queries
 
-1. Check that the viewer may see the board.
+1. Check that the viewer belongs to the org.
 2. Find the group's members, including subgroups, counting each person once.
 3. Turn the time window into UTC start and end times using the group's timezone.
 4. Sum matching buckets from devices shared with this org, starting at each share's start date.
@@ -165,40 +167,43 @@ There are no pre-computed summaries at first. Add daily ones only if measured qu
 
 Google sign-in through Better Auth. In the company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
 
-The first owner is named in server config. Org creation can be switched off, which is the company default.
+`ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
 ### Collector
 
 1. `login` starts Better Auth's device flow and opens the browser.
-2. The user signs in, checks the code and chooses which org this device shares with, and whether to include the last 30 days.
+2. The user signs in, checks the code and answers, for each of their orgs, whether to share this device and whether to include the last 30 days. There is no default answer. It can be changed later on the site.
 3. The collector polls our `/api/v1/device/token`. The server redeems the approved code itself, creates a **device token**, ends the temporary session and returns only the device token.
-4. Better Auth's own `/device/token` endpoint is disabled, because it would hand the collector a **full session token**.
+4. Better Auth's own `/device/token` and `/device/approve` endpoints are disabled. The first would hand the collector a **full session token**, and the second would skip the sharing choices.
 
 A device token can only upload usage and read its own sync status. It is stored hashed on the server, and in a file only the user can read on their machine. Users can revoke it from the site.
 
 ### Who can do what
 
-| Action | Owner | Org admin | Group admin | Member |
+| Action | Owner | Admin | Subgroup admin | Member |
 |---|---|---|---|---|
-| Manage org settings and admins | Yes | No | No | No |
-| Manage groups, invites and members | Yes | Yes | Own group and below | No |
-| Manage boards | Yes | Yes | Own group and below | No |
+| Manage top-level settings and admins | Yes | No | No | No |
+| Manage subgroups, invites and members | Yes | Yes | Own group and below | No |
+| See leaderboards and overviews | Yes | Yes | Yes | Yes |
 | See named individuals | Yes | Yes | Own group and below | If the group allows it |
-| See private boards | Yes | Yes | Own group and below | Own groups |
-| See org-wide boards | Yes | Yes | Yes | Yes |
 
-All checks go through one server module, and every org query requires an org ID.
+Finer rules:
+
+- Only org admins move groups. Deleting a group requires managing its parent, so group admins cannot delete their own.
+- Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
+- Everyone in an org sees its groups and people's names. Only people who manage a group see emails and who is sharing.
+- People may leave groups that allow self-join, and may always leave the org.
+
+All checks go through one server module (`apps/server/src/access.ts`), and every org query requires an org ID. Someone outside an org gets "not found", not "forbidden".
 
 When a group hides individuals, members also cannot see totals for fewer than 3 active people, because those would reveal someone's usage.
 
 ## 9. Site pages
 
 - Sign-in, invite acceptance, device approval
-- Org home: root group dashboard
-- Group: dashboard, boards, members, settings
-- Leaderboard: ranking, metric toggle, filters, token breakdown
+- Group, the same page at every level: leaderboard, overview, people and invites, settings
 - My usage: totals and linked devices
-- Org admin: groups, members, invites, flagged data, CSV export
+- Later: flagged data and CSV export for admins
 - Account: data export and deletion
 
 ## 10. Scheduled jobs
@@ -232,8 +237,8 @@ These run inside the app and are safe to run twice:
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
 2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
 3. **Upload and "my usage"** (done). Next: automatic sync through the Claude Code hook, then deploy to the VPS with backups
-4. **Orgs, groups, invites and permissions**
-5. **Leaderboards and group dashboards**
+4. **Groups, subgroups, invites and permissions** (done)
+5. **Leaderboard and overview on every group page**
 6. **CSV export, data export and deletion, OS scheduler**
 
 ## 14. Known limits

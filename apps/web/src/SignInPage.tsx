@@ -28,9 +28,18 @@ export function SignInPage() {
         Continue with Google
       </Button>
       {import.meta.env.DEV && (
-        <a className="text-center text-sm underline" href={`/dev/sign-in?next=${encodeURIComponent(returnPath)}`}>
-          Sign in as a local test user
-        </a>
+        <p className="text-center text-sm">
+          Local test users:{" "}
+          {["Sam", "Alex", "Riley"].map((person) => (
+            <a
+              key={person}
+              className="mx-1 underline"
+              href={`/dev/sign-in?as=${person.toLowerCase()}&next=${encodeURIComponent(returnPath)}`}
+            >
+              {person}
+            </a>
+          ))}
+        </p>
       )}
       {(failed || signIn.isError) && (
         <ErrorMessage>Sign-in did not work. Make sure you use your company Google account.</ErrorMessage>

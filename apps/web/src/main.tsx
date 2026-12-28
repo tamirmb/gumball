@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -8,19 +8,15 @@ import {
 } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { request, type BrowserSession } from "./api.js";
 import { CenteredPage, ErrorMessage } from "./components.js";
 import { DevicePage } from "./DevicePage.js";
+import { GroupPage } from "./GroupPage.js";
+import { InvitePage } from "./InvitePage.js";
+import { NewGroupPage } from "./NewGroupPage.js";
+import { useSession } from "./queries.js";
 import { SignInPage } from "./SignInPage.js";
 import "./styles.css";
 import { UsagePage } from "./UsagePage.js";
-
-function useSession() {
-  return useQuery({
-    queryKey: ["session"],
-    queryFn: () => request<BrowserSession | null>("GET", "/api/auth/get-session"),
-  });
-}
 
 /** Every page needs a signed-in user, so the check lives in one place. */
 function RequireSession() {
@@ -36,11 +32,6 @@ function RequireSession() {
   return session.data ? <Outlet /> : <SignInPage />;
 }
 
-function Home() {
-  const session = useSession();
-  return session.data ? <UsagePage session={session.data} /> : null;
-}
-
 const rootRoute = createRootRoute({
   component: RequireSession,
   notFoundComponent: () => (
@@ -53,8 +44,12 @@ const rootRoute = createRootRoute({
 });
 const router = createRouter({
   routeTree: rootRoute.addChildren([
-    createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/", component: UsagePage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/device", component: DevicePage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId/$groupId", component: GroupPage }),
   ]),
 });
 

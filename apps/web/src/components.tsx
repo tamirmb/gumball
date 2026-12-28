@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 export function Button({
   variant = "secondary",
@@ -71,5 +71,57 @@ export function Table({
         </tbody>
       </table>
     </div>
+  );
+}
+
+const fieldStyle =
+  "rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950";
+
+export function TextInput(properties: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={`${fieldStyle} min-w-0`} {...properties} />;
+}
+
+export function Select(properties: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={fieldStyle} {...properties} />;
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** A single text field with a save button. Clears itself when used for adding. */
+export function NameForm({
+  label,
+  action,
+  initialValue = "",
+  disabled,
+  onSubmit,
+}: {
+  label: string;
+  action: string;
+  initialValue?: string;
+  disabled: boolean;
+  onSubmit: (name: string) => void;
+}) {
+  const [name, setName] = useState(initialValue);
+  return (
+    <form
+      className="flex flex-wrap gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(name.trim());
+        if (!initialValue) setName("");
+      }}
+    >
+      <TextInput aria-label={label} placeholder={label} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+      <Button type="submit" disabled={disabled || !name.trim() || name.trim() === initialValue}>
+        {action}
+      </Button>
+    </form>
   );
 }

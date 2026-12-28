@@ -91,8 +91,11 @@ test("someone else cannot approve a login already claimed by another user", asyn
   const alexCookie = await signIn("alex");
   const login = await startLogin();
   await send("GET", `/api/auth/device?user_code=${login.user_code}`, undefined, { Cookie: samCookie });
-  const response = await send("POST", "/api/auth/device/approve", { userCode: login.user_code }, { Cookie: alexCookie });
-  expect(response.status).toBe(403);
+  const body = { userCode: login.user_code, shares: [] };
+  const response = await send("POST", "/api/v1/device/approve", body, { Cookie: alexCookie });
+  expect(response.status).toBeGreaterThanOrEqual(400);
+  expect(response.status).toBeLessThan(500);
+  expect((await poll(login.device_code)).status).toBe(400);
 });
 
 test.each([["another Workspace domain", "other.com"], ["a personal account", ""]])(

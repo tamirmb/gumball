@@ -1,5 +1,14 @@
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { user } from "./auth-schema.js";
+import { sql } from "drizzle-orm";
+import {
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+import { deviceCode, user } from "./auth-schema.js";
 
 export * from "./auth-schema.js";
 
@@ -56,4 +65,134 @@ export const usageBuckets = sqliteTable(
     }),
     index("usage_buckets_device_id_idx").on(table.deviceId),
   ],
+);
+
+export const orgs = sqliteTable("orgs", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** People signed in with this Google Workspace domain may join without an invite. */
+  allowedDomain: text("allowed_domain"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const orgMembers = sqliteTable(
+  "org_members",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["owner", "admin", "member"] }).notNull(),
+    joinedAt: integer("joined_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.userId] }),
+    index("org_members_user_id_idx").on(table.userId),
+  ],
+);
+
+/**
+ * Departments and teams. Each org has one root group, the only one without a
+ * parent. Everyone in the org belongs to it, so its members are never stored.
+ */
+export const groups = sqliteTable(
+  "groups",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    parentId: text("parent_id"),
+    name: text("name").notNull(),
+    allowSelfJoin: integer("allow_self_join", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex("groups_org_id_id_idx").on(table.orgId, table.id),
+    uniqueIndex("groups_one_root_idx").on(table.orgId).where(sql`parent_id IS NULL`),
+    // Including the org in the key makes a parent from another org impossible.
+    foreignKey({ columns: [table.orgId, table.parentId], foreignColumns: [table.orgId, table.id] }),
+  ],
+);
+
+export const groupMembers = sqliteTable(
+  "group_members",
+  {
+    orgId: text("org_id").notNull(),
+    groupId: text("group_id").notNull(),
+    userId: text("user_id").notNull(),
+    role: text("role", { enum: ["admin", "member"] }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_org_id_user_id_idx").on(table.orgId, table.userId),
+    // Leaving the org also removes the person from all of its groups.
+    foreignKey({
+      columns: [table.orgId, table.userId],
+      foreignColumns: [orgMembers.orgId, orgMembers.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.orgId, table.groupId],
+      foreignColumns: [groups.orgId, groups.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const invites = sqliteTable(
+  "invites",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id").notNull(),
+    /** The root group for an invite to the org as a whole. */
+    groupId: text("group_id").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    remainingUses: integer("remaining_uses").notNull(),
+  },
+  (table) => [
+    index("invites_org_id_group_id_idx").on(table.orgId, table.groupId),
+    foreignKey({
+      columns: [table.orgId, table.groupId],
+      foreignColumns: [groups.orgId, groups.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** The owner's consent for one org to see one device's usage. */
+export const deviceShares = sqliteTable(
+  "device_shares",
+  {
+    deviceId: text("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    orgId: text("org_id").notNull(),
+    userId: text("user_id").notNull(),
+    /** Usage before this moment stays private. */
+    sharedSince: integer("shared_since", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deviceId, table.orgId] }),
+    index("device_shares_org_id_user_id_idx").on(table.orgId, table.userId),
+    // Leaving the org also ends its access to the person's usage.
+    foreignKey({
+      columns: [table.orgId, table.userId],
+      foreignColumns: [orgMembers.orgId, orgMembers.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Sharing choices made while approving a login, until the collector picks it up. */
+export const pendingDeviceShares = sqliteTable(
+  "pending_device_shares",
+  {
+    deviceCodeId: text("device_code_id")
+      .notNull()
+      .references(() => deviceCode.id, { onDelete: "cascade" }),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    sharedSince: integer("shared_since", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.deviceCodeId, table.orgId] })],
 );
