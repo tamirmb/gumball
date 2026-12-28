@@ -42,7 +42,7 @@ deploy/              Compose file, Caddyfile, Litestream config
 ### Commands
 
 - `login`: link this machine to an account
-- `sync`: upload new totals (`--dry-run` prints the exact payload and sends nothing)
+- `sync`: upload new totals (`--dry-run` sends nothing and shows a summary; `--dry-run --json` prints the exact payload)
 - `status`: account, last sync, pending totals
 - `install-hook` and `uninstall-hook`
 - `logout`: revoke the device token and delete it locally
@@ -52,12 +52,14 @@ deploy/              Compose file, Caddyfile, Litestream config
 1. Find every `.jsonl` file **recursively** under `~/.claude/projects`, or under `CLAUDE_CONFIG_DIR` if set. Subagent usage lives in nested `subagents/` folders.
 2. Read each file from its saved byte offset. Stop at the last complete line, because Claude Code may still be writing. If a file shrank, read it again from the start.
 3. Keep only assistant records with a `usage` block. Skip placeholder models such as `<synthetic>`.
-4. Skip any (message.id, requestId) already counted.
+4. Count each (message.id, requestId) once. Repeated lines keep the larger counts, and the earliest line decides the hour and session.
 5. Add the record to its hourly bucket and mark the bucket as pending.
 
 Unknown fields are ignored. Malformed records are counted and shown by `status`, so a format change is visible instead of silent.
 
 ### Local state
+
+Not built yet. The dry run rereads every transcript each time; saved state arrives with uploading.
 
 A small SQLite file in the user's config directory holds file offsets, counted record keys, bucket totals and pending flags. Each read is one transaction, so a crash or two overlapping syncs cannot double count.
 
@@ -228,7 +230,7 @@ These run inside the app and are safe to run twice:
 ## 13. Build order
 
 1. **Prove device login** with Better Auth and SQLite (done, `apps/server`; real Google credentials still to be tried)
-2. **Collector parsing** with `sync --dry-run`, useful locally with no server
+2. **Collector parsing** with `sync --dry-run`, useful locally with no server (done, `packages/collector`)
 3. **Upload and "my usage"**, then deploy to the VPS with backups
 4. **Orgs, groups, invites and permissions**
 5. **Leaderboards and group dashboards**

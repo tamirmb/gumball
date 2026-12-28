@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "collector": "pnpm --silent --filter @tokencount/collector build && node packages/collector/dist/cli.js",
     "test": "pnpm -r --parallel test",
     "typecheck": "pnpm -r --parallel typecheck"
   }

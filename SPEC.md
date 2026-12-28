@@ -47,7 +47,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - One-command install. `login` uses a browser or device-code flow and links the device to the user.
 - `sync` uploads new records since the last cursor. On first run it backfills whatever transcripts are still on disk. Claude Code deletes old ones (30 days by default, `cleanupPeriodDays`), so earlier history is not recoverable.
 - Automatic sync through a Claude Code `SessionEnd`/`Stop` hook, with a periodic scheduled job as a fallback.
-- `--dry-run` prints exactly what would be sent.
+- `--dry-run` sends nothing and shows a summary by day or hour. Adding `--json` prints exactly what would be sent.
 - Supports several devices per user. Open source so it can be audited.
 
 ## Core entities
