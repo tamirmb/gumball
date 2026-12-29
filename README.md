@@ -35,7 +35,7 @@ See `deploy/README.md`.
 ## Google sign-in
 
 1. In Google Cloud, create an OAuth client of type "Web application".
-2. Set the consent screen to "Internal" to limit it to your Workspace.
+2. Set the consent screen to "External" and publish it, so that any Google account can sign in. It needs the home page, `/privacy` and `/terms`. For a private deployment, choose "Internal" instead to limit it to your Workspace.
 3. Add these redirect URIs:
    - `http://localhost:5173/api/auth/callback/google` for local use
    - `https://<your domain>/api/auth/callback/google` for production
