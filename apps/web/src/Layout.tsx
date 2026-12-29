@@ -6,7 +6,8 @@ import { Button } from "./components.js";
 import { useSession } from "./queries.js";
 
 export function Layout({ children }: { children: ReactNode }) {
-  const session = useSession();
+  // Missing on public pages, for visitors who are not signed in.
+  const user = useSession().data?.user;
   const signOut = useMutation({
     mutationFn: () => request("POST", "/api/auth/sign-out", {}),
     onSuccess: () => window.location.assign("/"),
@@ -17,14 +18,21 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="topbar">
           <Link to="/" className="brand" activeOptions={{ exact: true }}>gumball</Link>
           <nav aria-label="Main">
-            <Link to="/" className="navlink" activeOptions={{ exact: true }}>My usage</Link>
-            {/* Stays marked on every page inside a group. */}
-            <Link to="/groups" className="navlink">My groups</Link>
+            {user && (
+              <>
+                <Link to="/" className="navlink" activeOptions={{ exact: true }}>My usage</Link>
+                {/* Stays marked on every page inside a group. */}
+                <Link to="/groups" className="navlink">My groups</Link>
+              </>
+            )}
+            <Link to="/leaderboard" className="navlink">Leaderboard</Link>
           </nav>
-          <div className="row account">
-            <Link to="/account" className="navlink">{session.data?.user.email}</Link>
-            <Button isSmall disabled={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
-          </div>
+          {user && (
+            <div className="row account">
+              <Link to="/account" className="navlink">{user.email}</Link>
+              <Button isSmall disabled={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
+            </div>
+          )}
         </header>
         <main className="stack-3">{children}</main>
       </div>

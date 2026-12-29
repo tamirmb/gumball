@@ -14,7 +14,7 @@ function rankPeople(people: PersonUsage[]): (PersonUsage & { rank: number })[] {
 }
 
 /** The first three places get a token. */
-function RankMark({ rank }: { rank: number }) {
+export function RankMark({ rank }: { rank: number }) {
   return rank === 1 || rank === 2 || rank === 3 ? <Token rank={rank} /> : <span className="num" style={{ paddingLeft: 7 }}>{rank}</span>;
 }
 

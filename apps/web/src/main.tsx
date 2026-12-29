@@ -17,12 +17,14 @@ import { readView } from "./groupView.js";
 import { GroupsPage } from "./GroupsPage.js";
 import { InvitePage } from "./InvitePage.js";
 import { NewGroupPage } from "./NewGroupPage.js";
+import { PublicLeaderboardPage, readPublicView } from "./PublicLeaderboardPage.js";
+import { PublicProfilePage } from "./PublicProfilePage.js";
 import { useSession } from "./queries.js";
 import { SignInPage } from "./SignInPage.js";
 import "./styles.css";
 import { UsagePage } from "./UsagePage.js";
 
-/** Every page needs a signed-in user, so the check lives in one place. */
+/** Every page about a person or group needs a signed-in user, so the check lives in one place. */
 function RequireSession() {
   const session = useSession();
   if (session.isPending) return null;
@@ -37,7 +39,7 @@ function RequireSession() {
 }
 
 const rootRoute = createRootRoute({
-  component: RequireSession,
+  component: Outlet,
   notFoundComponent: () => (
     <CenteredPage title="Page not found">
       <p>Check the address, or start from your own usage.</p>
@@ -45,15 +47,21 @@ const rootRoute = createRootRoute({
     </CenteredPage>
   ),
 });
+const signedInRoute = createRoute({ getParentRoute: () => rootRoute, id: "signed-in", component: RequireSession });
 const router = createRouter({
   routeTree: rootRoute.addChildren([
-    createRoute({ getParentRoute: () => rootRoute, path: "/", component: UsagePage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/device", component: DevicePage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/new-group", component: NewGroupPage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/groups", component: GroupsPage }),
-    createRoute({ getParentRoute: () => rootRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
+    // Anyone can open these.
+    createRoute({ getParentRoute: () => rootRoute, path: "/leaderboard", component: PublicLeaderboardPage, validateSearch: readPublicView }),
+    signedInRoute.addChildren([
+      createRoute({ getParentRoute: () => signedInRoute, path: "/", component: UsagePage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/device", component: DevicePage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/account", component: AccountPage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/invite", component: InvitePage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/new-group", component: NewGroupPage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/groups", component: GroupsPage }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/leaderboard/me", component: PublicProfilePage }),
+    ]),
   ]),
 });
 
