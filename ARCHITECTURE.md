@@ -120,6 +120,7 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 ### Validation
 
 - **Reject:** negative counts, thinking tokens above output tokens, hours in the future or before 2025
+- **Refuse one by one, with a reason:** totals at least five times beyond those hints, and new rows once an account stores 200,000. The rest of the upload is kept, and stored rows can still be updated.
 - **Accept but show to managers:** hours with more tokens than the responses could hold, or more than one person could use (`unusualUsage.ts`)
 - **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
 
@@ -185,6 +186,16 @@ An org can have a custom address, such as `/groups/acme`, set when creating it o
 4. Better Auth's own `/device/token` and `/device/approve` endpoints are disabled. The first would hand the collector a **full session token**, and the second would skip the sharing choices.
 
 A device token can only upload usage and read its own sync status. It is stored hashed on the server, and in a file only the user can read on their machine. Users can revoke it from the site.
+
+### Limits
+
+`apps/server/src/rateLimit.ts` limits requests under `/api/v1`, counted in memory because one app container runs at a time. Too many get a 429 with `Retry-After`. Better Auth limits `/api/auth` itself.
+
+- **By address:** everything, including failed sign-ins, with lower limits for collector logins, invites and public pages. Sized for an office behind one address. The address comes from the `X-Forwarded-For` header that Caddy sets. IPv6 addresses count per /64.
+- **By device:** uploads and status.
+- **By person:** everything else, with lower limits for reports, invite attempts and creating groups.
+
+One account can own 20 groups and hold 100 devices. Linking a new device removes unlinked ones that have no usage.
 
 ### Who can do what
 

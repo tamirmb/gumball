@@ -17,6 +17,8 @@ import { notFound, RequestError } from "./errors.js";
 import { listFeatures, requireFeature } from "./features.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
+/** Groups one person can own. Being a member of more is fine. */
+const MOST_OWNED_GROUPS = 20;
 const ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /** Orgs appear in links, so their IDs are shorter and easier on the eye than a UUID. */
@@ -59,6 +61,12 @@ export function createOrg(
   ownerId: string,
   input: { name: string; address?: string; timezone?: string },
 ): { id: string } {
+  const owned = database
+    .select({ value: count() })
+    .from(orgMembers)
+    .where(and(eq(orgMembers.userId, ownerId), eq(orgMembers.role, "owner")))
+    .get()!.value;
+  if (owned >= MOST_OWNED_GROUPS) throw new RequestError(409, "too_many_groups");
   if (input.address) requireFreeAddress(database, input.address);
   const id = createId();
   const now = new Date();

@@ -19,6 +19,7 @@ import {
   findActiveDevice,
   listDevices,
   loadShareChoices,
+  requireRoomForDevice,
   revokeDevice,
   saveShareChoices,
   shareDevice,
@@ -26,6 +27,7 @@ import {
 } from "./devices.js";
 import { forbidden, RequestError } from "./errors.js";
 import { createOrgRoutes, readBody, type UserEnvironment } from "./orgRoutes.js";
+import { createRateLimits, limitsForPerson, type RateLimits } from "./rateLimit.js";
 import { listHourlyUsage, storeUsage } from "./usage.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
@@ -48,6 +50,8 @@ export interface AppConfig {
   baseUrl: string;
   /** Emails allowed to create orgs, in lower case, or "any". */
   orgCreators: string[] | "any";
+  /** Replaces some of the usual limits, for tests. */
+  rateLimits?: Partial<RateLimits>;
 }
 
 type ActiveDevice = NonNullable<ReturnType<typeof findActiveDevice>>;
@@ -55,6 +59,7 @@ type ActiveDevice = NonNullable<ReturnType<typeof findActiveDevice>>;
 export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) {
   const siteOrigin = new URL(config.baseUrl).origin;
   const app = new Hono();
+  const { refuse, byAddress } = createRateLimits(config.rateLimits);
 
   /** For the collector: requires an upload-only device token. */
   const requireDevice = createMiddleware<{ Variables: { linked: ActiveDevice } }>(
@@ -62,6 +67,9 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
       const token = /^Bearer (\S+)$/.exec(context.req.header("Authorization") ?? "")?.[1];
       const linked = token ? findActiveDevice(database, token) : undefined;
       if (!linked) return context.json({ error: "unauthorized" }, 401);
+      const limit = context.req.path === "/api/v1/usage" ? "uploadByDevice" : "collectorByDevice";
+      const refusal = refuse(context, limit, linked.device.id);
+      if (refusal) return refusal;
       context.set("linked", linked);
       await next();
     },
@@ -69,10 +77,16 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
 
   /** For the site: requires a browser session. */
   const requireUser = createMiddleware<UserEnvironment>(async (context, next) => {
+    // Some paths match two routes that ask for this. Check and count them once.
+    if (context.get("user")) return next();
     // Browsers always send Origin with changes, so another site cannot act for the user.
     if (context.req.method !== "GET" && context.req.header("Origin") !== siteOrigin) throw forbidden();
     const session = await auth.api.getSession({ headers: context.req.raw.headers });
     if (!session) return context.json({ error: "unauthorized" }, 401);
+    for (const limit of limitsForPerson(context.req.method, context.req.path)) {
+      const refusal = refuse(context, limit, session.user.id);
+      if (refusal) return refusal;
+    }
     context.set("user", session.user);
     await next();
   });
@@ -93,6 +107,11 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     await next();
     context.header("Cache-Control", "no-store");
   });
+  // Before anything reads the body or looks up a token, so that failed attempts count too.
+  app.use("/api/v1/*", byAddress("address"));
+  app.use("/api/v1/device/token", byAddress("loginByAddress"));
+  app.use("/api/v1/invites/*", byAddress("inviteByAddress"));
+  app.use("/api/v1/public/*", byAddress("publicByAddress"));
   app.use("/api/*", bodyLimit({ maxSize: 1024 * 1024 }));
 
   app.get("/healthz", (context) => {
@@ -194,6 +213,7 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     const input = await readBody(context, deviceApproval);
     const userCode = input.userCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
     const { headers } = context.req.raw;
+    requireRoomForDevice(database, context.get("user").id);
     try {
       await auth.api.deviceVerify({ query: { user_code: userCode }, headers });
       saveShareChoices(database, context.get("user").id, userCode, input.shares);

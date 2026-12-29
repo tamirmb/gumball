@@ -66,7 +66,10 @@ export function createAuth(database: BetterSQLite3Database<any>, config: AuthCon
     },
     // The default of 3 per 10 seconds would lock out coworkers who share an office
     // address. This only starts Google's sign-in, so there is nothing to guess.
-    rateLimit: { customRules: { "/sign-in/social": { window: 10, max: 100 } } },
+    // Starting a collector login stores a row, so that gets a lower limit.
+    rateLimit: {
+      customRules: { "/sign-in/social": { window: 10, max: 100 }, "/device/code": { window: 60, max: 60 } },
+    },
     // Replaced by our own versions under /api/v1/device: the token endpoint would
     // return a full session, and the approval would skip the sharing choices.
     disabledPaths: ["/device/token", "/device/approve"],
