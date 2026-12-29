@@ -47,7 +47,7 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
   );
 }
 
-export function CopyButton({ text, isSmall }: { text: string; isSmall?: boolean }) {
+export function CopyButton({ text, label = "Copy", isSmall }: { text: string; label?: string; isSmall?: boolean }) {
   const { toast } = useFeedback();
   const copy = async () => {
     try {
@@ -57,7 +57,7 @@ export function CopyButton({ text, isSmall }: { text: string; isSmall?: boolean 
       toast("Copying is blocked here. Select the text instead.");
     }
   };
-  return <Button isSmall={isSmall} onClick={copy}><Icon name="copy" size={16} />Copy</Button>;
+  return <Button isSmall={isSmall} onClick={copy}><Icon name="copy" size={16} />{label}</Button>;
 }
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {

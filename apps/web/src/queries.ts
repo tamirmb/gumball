@@ -73,7 +73,7 @@ const MESSAGES: Record<string, string> = {
   nickname_taken: "Someone here already uses that name.",
   last_owner: "Every group with other people in it needs an owner. Make someone else an owner first.",
   no_workspace_domain: "Your account is not part of a Google Workspace domain.",
-  invite_not_valid: "This invite has expired or was already used. Ask for a new one.",
+  invite_not_valid: "This invite code is wrong or no longer works. Check it, or ask for a new one.",
 };
 
 export function describeError(error: Error): string {

@@ -160,7 +160,7 @@ export function GroupPage() {
   const change = (changes: GroupView) =>
     void navigate({ to: "/groups/$orgId", params: { orgId }, search: readView({ ...view, ...changes }), replace: true });
   return (
-    // Remounting per group keeps half-typed names and new invite links from carrying over.
+    // Remounting per group keeps half-typed names from carrying over.
     <Layout key={org.data.id}>
       <div className="stack-2">
         <h1>{org.data.name}</h1>

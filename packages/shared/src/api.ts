@@ -89,10 +89,11 @@ export interface OrgMember {
   isSharing: boolean;
 }
 
-export interface InviteSummary {
-  id: string;
+/** A group's one active invite. Only owners and admins get to see it. */
+export interface InviteCode {
+  /** Written as "ABCD-2345". */
+  code: string;
   expiresAt: string;
-  remainingUses: number;
 }
 
 export interface InvitePreview {

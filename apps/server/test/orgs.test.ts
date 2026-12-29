@@ -1,7 +1,7 @@
-import type { InvitePreview, Me, OrgDetails, OrgMember } from "@gumball/shared";
+import type { InviteCode, InvitePreview, Me, OrgDetails, OrgMember } from "@gumball/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { devices, deviceShares, invites, orgMembers, orgs, user } from "../src/db/schema.js";
+import { devices, deviceShares, inviteCodes, orgMembers, orgs, user } from "../src/db/schema.js";
 import { features } from "../src/features.js";
 import { database, decide, linkDevice, poll, send, signIn, startLogin } from "./helpers.js";
 
@@ -20,16 +20,22 @@ async function read<T>(person: string, path: string): Promise<T> {
 async function create(person: string, path: string, body: unknown) {
   const response = await as(person, "POST", path, body);
   expect(response.status).toBe(201);
-  return (await response.json()) as { id: string; token: string };
+  return (await response.json()) as { id: string };
 }
 
 const idOf = (person: string) =>
   database.select().from(user).where(eq(user.email, `${person}@example.com`)).get()!.id;
 
+async function openInvite(person = "sam"): Promise<InviteCode> {
+  const response = await as(person, "PUT", `/orgs/${orgId}/invite`);
+  expect(response.status).toBe(200);
+  return (await response.json()) as InviteCode;
+}
+
 async function invite(...people: string[]) {
-  const { token } = await create("sam", `/orgs/${orgId}/invites`, {});
+  const { code } = await openInvite();
   for (const person of people) {
-    expect((await as(person, "POST", "/invites/accept", { token })).status).toBe(200);
+    expect((await as(person, "POST", "/invites/accept", { code })).status).toBe(200);
   }
 }
 
@@ -55,8 +61,8 @@ describe("permissions", () => {
     ["change an org role", [204, 403, 403, 404], () => ["PATCH", `/members/${idOf("sue")}`, { role: "admin" }]],
     ["remove a member from the org", [204, 204, 403, 404], () => ["DELETE", `/members/${idOf("sue")}`]],
     ["remove an org admin", [204, 204, 403, 404], () => ["DELETE", `/members/${idOf("ada")}`]],
-    ["invite to the org", [201, 201, 403, 404], () => ["POST", "/invites", {}]],
-    ["list invites", [200, 200, 403, 404], () => ["GET", "/invites"]],
+    ["see the invite code", [200, 200, 403, 404], () => ["PUT", "/invite"]],
+    ["regenerate the invite code", [200, 200, 403, 404], () => ["POST", "/invite/regenerate"]],
     ["see the usage", [200, 200, 200, 404], () => ["GET", "/usage?period=all"]],
     ["download the usage", [200, 200, 403, 404], () => ["GET", "/usage.csv?period=all"]],
     ["hide individuals", [204, 403, 403, 404], () => ["PATCH", "", { showsIndividuals: false }]],
@@ -71,11 +77,8 @@ describe("permissions", () => {
     expect((await as(person, method, `/orgs/${orgId}${path}`, body)).status).toBe(status);
   });
 
-  test("members and invites of another org are out of reach", async () => {
+  test("members of another org are out of reach", async () => {
     const other = (await create("olga", "/orgs", { name: "Other" })).id;
-    await create("sam", `/orgs/${orgId}/invites`, {});
-    const inviteId = database.select().from(invites).all().at(-1)!.id;
-    expect((await as("olga", "DELETE", `/orgs/${other}/invites/${inviteId}`)).status).toBe(404);
     expect((await as("olga", "DELETE", `/orgs/${other}/members/${idOf("sue")}`)).status).toBe(404);
   });
 
@@ -127,7 +130,7 @@ describe("custom addresses", () => {
     for (const key of [id, "night-owls", "NIGHT-OWLS"]) {
       expect(await read("sam", `/orgs/${key}`)).toMatchObject({ id, name: "Early Birds", address: "night-owls" });
     }
-    await create("sam", "/orgs/night-owls/invites", {});
+    expect((await as("sam", "PUT", "/orgs/night-owls/invite")).status).toBe(200);
     expect((await as("sam", "GET", "/orgs/night-owls/usage?period=all")).status).toBe(200);
     expect((await as("vic", "GET", "/orgs/night-owls")).status).toBe(404);
   });
@@ -190,26 +193,67 @@ describe("custom addresses", () => {
 });
 
 describe("joining", () => {
-  test("an invite works for the allowed number of people and shows where it leads", async () => {
-    const { token } = await create("sam", `/orgs/${orgId}/invites`, { maxUses: 1 });
-    const preview = await as("olga", "POST", "/invites/preview", { token });
-    expect(await preview.json()).toEqual({ orgName: "Acme" } satisfies InvitePreview);
-    // Someone already in the group does not use up the place.
-    expect((await as("sue", "POST", "/invites/accept", { token })).status).toBe(200);
-    expect((await as("olga", "POST", "/invites/accept", { token })).status).toBe(200);
-    cookies.zoe = await signIn("zoe");
-    expect((await as("zoe", "POST", "/invites/accept", { token })).status).toBe(404);
+  const accept = (person: string, code: string) => as(person, "POST", "/invites/accept", { code });
+  const pass = (days: number) => vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + days * 86_400_000 });
+
+  test("managers keep seeing the same code, and members never get it", async () => {
+    const invite = await openInvite();
+    expect(invite.code).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+    expect(await openInvite("ada")).toEqual(invite);
+    expect(JSON.stringify(await read("vic", `/orgs/${orgId}`))).not.toContain(invite.code);
+    expect(JSON.stringify(await read("vic", "/me"))).not.toContain(invite.code);
   });
 
-  test("expired, revoked and invented invites do not work", async () => {
-    const accept = async (token: string) => (await as("olga", "POST", "/invites/accept", { token })).status;
-    const revoked = await create("sam", `/orgs/${orgId}/invites`, {});
-    for (const { id } of await read<{ id: string }[]>("sam", `/orgs/${orgId}/invites`)) {
-      expect((await as("sam", "DELETE", `/orgs/${orgId}/invites/${id}`)).status).toBe(204);
+  test("a code shows where it leads and works in any case, with or without the dash", async () => {
+    const { code } = await openInvite();
+    for (const typed of [code, code.toLowerCase(), code.replace("-", ""), ` ${code.replace("-", " ")} `]) {
+      const preview = await as("olga", "POST", "/invites/preview", { code: typed });
+      expect(await preview.json()).toEqual({ orgName: "Acme" } satisfies InvitePreview);
     }
-    const expired = await create("sam", `/orgs/${orgId}/invites`, { expiresInDays: 1 });
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 86_400_000 });
-    expect([await accept(revoked.token), await accept(expired.token), await accept("nope")]).toEqual([404, 404, 404]);
+    expect((await accept("olga", code.toLowerCase().replace("-", ""))).status).toBe(200);
+  });
+
+  test("accepting again is harmless, and keeps the person's role", async () => {
+    const { code } = await openInvite();
+    for (const person of ["olga", "olga", "ada"]) expect((await accept(person, code)).status).toBe(200);
+    expect(database.select().from(orgMembers).where(eq(orgMembers.orgId, orgId)).all()).toHaveLength(5);
+    expect(await read<OrgDetails>("ada", `/orgs/${orgId}`)).toMatchObject({ role: "admin" });
+  });
+
+  test("an expired code is replaced when a manager looks, and never works again", async () => {
+    const { code } = await openInvite();
+    pass(6.9);
+    expect((await openInvite()).code).toBe(code);
+    pass(0.2);
+    // Signing in again, because the sessions have expired by now too.
+    for (const person of ["sam", "olga"]) cookies[person] = await signIn(person);
+    expect((await accept("olga", code)).status).toBe(404);
+    const fresh = await openInvite();
+    expect(fresh.code).not.toBe(code);
+    expect((await accept("olga", code)).status).toBe(404);
+    expect((await accept("olga", fresh.code)).status).toBe(200);
+  });
+
+  test("regenerating ends the old code at once", async () => {
+    const { code } = await openInvite();
+    const response = await as("ada", "POST", `/orgs/${orgId}/invite/regenerate`);
+    const fresh = (await response.json()) as InviteCode;
+    expect(fresh.code).not.toBe(code);
+    expect((await accept("olga", code)).status).toBe(404);
+    expect(await openInvite()).toEqual(fresh);
+    expect((await accept("olga", fresh.code)).status).toBe(200);
+  });
+
+  test("simultaneous requests leave one active code", async () => {
+    database.delete(inviteCodes).run();
+    const opened = await Promise.all(["sam", "ada", "sam", "ada"].map(openInvite));
+    expect(new Set(opened.map(({ code }) => code)).size).toBe(1);
+    await Promise.all(["sam", "ada"].map((person) => as(person, "POST", `/orgs/${orgId}/invite/regenerate`)));
+    expect(database.select().from(inviteCodes).all()).toHaveLength(1);
+  });
+
+  test.each(["ABCD-2345", "-", "%"])("an invented code such as %j does not work", async (code) => {
+    expect((await accept("olga", code)).status).toBe(404);
   });
 
   test("people from the company's Workspace domain can join once an owner allows it", async () => {
@@ -300,7 +344,7 @@ test("deleting a group needs its name, and leaves people, devices and other grou
   expect((await as("sam", "DELETE", `/orgs/${orgId}`, { name: "Acme" })).status).toBe(204);
   expect(database.select().from(orgs).all()).toMatchObject([{ id: other }]);
   expect(database.select().from(orgMembers).all()).toMatchObject([{ orgId: other }]);
-  for (const table of [invites, deviceShares]) expect(database.select().from(table).all()).toEqual([]);
+  for (const table of [inviteCodes, deviceShares]) expect(database.select().from(table).all()).toEqual([]);
   expect(database.select().from(devices).all()).toHaveLength(1);
   expect(database.select().from(user).all()).toHaveLength(5);
   expect((await as("vic", "GET", `/orgs/${orgId}`)).status).toBe(404);

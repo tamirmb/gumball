@@ -1,9 +1,9 @@
 // Changes to orgs, members and invites. Every function that acts inside
 // an org takes an Access, so nothing here runs without a permission check.
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import type {
+  InviteCode,
   InvitePreview,
-  InviteSummary,
   Me,
   OrgDetails,
   OrgMember,
@@ -12,7 +12,7 @@ import type {
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { loadOrgPeople, type Access } from "./access.js";
 import type { AppDatabase } from "./db/database.js";
-import { deviceShares, invites, orgMembers, orgs, user } from "./db/schema.js";
+import { deviceShares, inviteCodes, orgMembers, orgs, user } from "./db/schema.js";
 import { notFound, RequestError } from "./errors.js";
 import { listFeatures, requireFeature } from "./features.js";
 
@@ -21,8 +21,11 @@ const DAY_IN_MILLISECONDS = 86_400_000;
 const MOST_OWNED_GROUPS = 20;
 const ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
+const pickRandomly = (characters: string, length: number) =>
+  Array.from({ length }, () => characters[randomInt(characters.length)]).join("");
+
 /** Orgs appear in links, so their IDs are shorter and easier on the eye than a UUID. */
-const createId = () => Array.from({ length: 24 }, () => ID_CHARACTERS[randomInt(ID_CHARACTERS.length)]).join("");
+const createId = () => pickRandomly(ID_CHARACTERS, 24);
 
 export interface SignedInUser {
   id: string;
@@ -236,87 +239,68 @@ export function removeOrgMember(database: AppDatabase, access: Access, userId: s
 
 // ---- Invites
 
-const hashInvite = (token: string) => createHash("sha256").update(token).digest("hex");
+/** Without I, L, O, 0 and 1, which are easily mistaken for each other. */
+const CODE_CHARACTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_LENGTH = 8;
+const CODE_LIFETIME_IN_MILLISECONDS = 7 * DAY_IN_MILLISECONDS;
 
-/** Matches only invites that can still be used. */
-const isUsable = () => and(gt(invites.expiresAt, new Date()), gt(invites.remainingUses, 0));
+const isActive = () => gt(inviteCodes.expiresAt, new Date());
 
-export function createInvite(
-  database: AppDatabase,
-  access: Access,
-  input: { expiresInDays: number; maxUses: number },
-): { token: string } {
+const describeInvite = ({ code, expiresAt }: typeof inviteCodes.$inferSelect): InviteCode => ({
+  code: `${code.slice(0, CODE_LENGTH / 2)}-${code.slice(CODE_LENGTH / 2)}`,
+  expiresAt: expiresAt.toISOString(),
+});
+
+/** Makes a new code. The org's previous one stops working at once. */
+export function replaceInvite(database: AppDatabase, access: Access): InviteCode {
   access.requireOrgAdmin();
-  const token = randomBytes(24).toString("base64url");
-  database
-    .insert(invites)
-    .values({
-      id: randomUUID(),
-      orgId: access.orgId,
-      tokenHash: hashInvite(token),
-      expiresAt: new Date(Date.now() + input.expiresInDays * DAY_IN_MILLISECONDS),
-      remainingUses: input.maxUses,
-    })
-    .run();
-  return { token };
-}
-
-export function listInvites(database: AppDatabase, access: Access): InviteSummary[] {
-  access.requireOrgAdmin();
-  return database
-    .select()
-    .from(invites)
-    .where(and(eq(invites.orgId, access.orgId), isUsable()))
-    .orderBy(invites.expiresAt)
-    .all()
-    .map(({ id, expiresAt, remainingUses }) => ({
-      id,
-      expiresAt: expiresAt.toISOString(),
-      remainingUses,
-    }));
-}
-
-export function deleteInvite(database: AppDatabase, access: Access, inviteId: string): void {
-  access.requireOrgAdmin();
-  const invite = database
-    .select()
-    .from(invites)
-    .where(and(eq(invites.id, inviteId), eq(invites.orgId, access.orgId)))
+  const invite = {
+    code: pickRandomly(CODE_CHARACTERS, CODE_LENGTH),
+    expiresAt: new Date(Date.now() + CODE_LIFETIME_IN_MILLISECONDS),
+  };
+  const saved = database
+    .insert(inviteCodes)
+    .values({ orgId: access.orgId, ...invite })
+    .onConflictDoUpdate({ target: inviteCodes.orgId, set: invite })
+    .returning()
     .get();
-  if (!invite) throw notFound();
-  database.delete(invites).where(eq(invites.id, inviteId)).run();
+  return describeInvite(saved);
 }
 
-function findInvite(database: AppDatabase, token: string) {
+/** Returns the current code, or a new one if there is none or it has expired. */
+export function ensureInvite(database: AppDatabase, access: Access): InviteCode {
+  access.requireOrgAdmin();
+  const current = database
+    .select()
+    .from(inviteCodes)
+    .where(and(eq(inviteCodes.orgId, access.orgId), isActive()))
+    .get();
+  return current ? describeInvite(current) : replaceInvite(database, access);
+}
+
+/** Accepts the code in any case, with or without the dash. */
+function findInvite(database: AppDatabase, code: string): { orgId: string; orgName: string } {
   const found = database
-    .select({ invite: invites, orgName: orgs.name })
-    .from(invites)
-    .innerJoin(orgs, eq(orgs.id, invites.orgId))
-    .where(and(eq(invites.tokenHash, hashInvite(token)), isUsable()))
+    .select({ orgId: orgs.id, orgName: orgs.name })
+    .from(inviteCodes)
+    .innerJoin(orgs, eq(orgs.id, inviteCodes.orgId))
+    .where(and(eq(inviteCodes.code, code.toUpperCase().replace(/[^A-Z0-9]/g, "")), isActive()))
     .get();
   if (!found) throw new RequestError(404, "invite_not_valid");
   return found;
 }
 
-export function previewInvite(database: AppDatabase, token: string): InvitePreview {
-  return { orgName: findInvite(database, token).orgName };
+export function previewInvite(database: AppDatabase, code: string): InvitePreview {
+  return { orgName: findInvite(database, code).orgName };
 }
 
-export function acceptInvite(database: AppDatabase, token: string, userId: string): { orgId: string } {
-  const { invite } = findInvite(database, token);
-  database.transaction((transaction) => {
-    const added = transaction
-      .insert(orgMembers)
-      .values({ orgId: invite.orgId, userId, role: "member", joinedAt: new Date() })
-      .onConflictDoNothing()
-      .run().changes;
-    // Opening the link again must not use up a place.
-    if (added === 0) return;
-    transaction
-      .update(invites)
-      .set({ remainingUses: sql`${invites.remainingUses} - 1` })
-      .where(eq(invites.id, invite.id))
-      .run();
-  });
-  return { orgId: invite.orgId };
+export function acceptInvite(database: AppDatabase, code: string, userId: string): { orgId: string } {
+  const { orgId } = findInvite(database, code);
+  database
+    .insert(orgMembers)
+    .values({ orgId, userId, role: "member", joinedAt: new Date() })
+    // Someone who is already in the org keeps their role.
+    .onConflictDoNothing()
+    .run();
+  return { orgId };
 }

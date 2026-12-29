@@ -66,7 +66,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Group features (MVP focus)
 
 - **Group management:**
-  - create groups, invite links, and domain-restricted auto-join
+  - create groups, one temporary invite code per group (also as a link), and domain-restricted auto-join
   - optional custom address for a group, chosen when creating it or later in its settings. Free for now, but built so it can become a paid feature.
   - No CSV import or directory sync in the MVP.
 - **Roles:** owner, admin and member of a group.
