@@ -96,8 +96,8 @@ function formatPeriod(days: number): string {
 export function ModelBreakdown({ models, days, highlights }: {
   models: ModelTotal[];
   days: number;
-  /** The numbers above the breakdown, which the exported image repeats. */
-  highlights: Highlight[];
+  /** The numbers above the breakdown, which the exported image repeats. Without them there is no export. */
+  highlights?: Highlight[];
 }) {
   const [pickedKey, setPickedKey] = useState<string>();
   const { toast } = useFeedback();
@@ -110,7 +110,7 @@ export function ModelBreakdown({ models, days, highlights }: {
     onPointerEnter: () => setPickedKey(key),
     onPointerLeave: () => setPickedKey(undefined),
   });
-  const exportImage = async () => {
+  const exportImage = async (highlights: Highlight[]) => {
     try {
       const image = await drawShareImage({ highlights, parts, outlines, total, period: formatPeriod(days) });
       downloadFile(image, `gumball-${days === 1 ? "1-day" : `${days}-days`}.png`);
@@ -122,7 +122,9 @@ export function ModelBreakdown({ models, days, highlights }: {
     <figure className="stack-2">
       <figcaption className="row between">
         <h3>Models</h3>
-        <Button isSmall onClick={exportImage}><Icon name="download" size={16} />Export image</Button>
+        {highlights && (
+          <Button isSmall onClick={() => exportImage(highlights)}><Icon name="download" size={16} />Export image</Button>
+        )}
       </figcaption>
       <div className="models">
         <div className="gauge">

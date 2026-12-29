@@ -1,0 +1,53 @@
+/* The home page and the other pages anyone can open. Load after brutal.css. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ---------- hero: a card on a full-width board of counted dots ---------- */
+.app-in > .topbar + main:has(> .hero) { margin-top: 0; }
+.hero { position: relative; margin-inline: calc(50% - 50cqi); padding: clamp(28px, 4cqi, 52px) calc(50cqi - 50%) 24px; border-bottom: var(--rule); background: var(--banner); color: var(--on-banner); }
+.hero .copy { position: relative; z-index: 1; width: min(68%, 46rem); padding: clamp(20px, 3cqi, 36px); border: var(--rule); background: var(--panel); color: var(--ink); box-shadow: 14px 14px 0 #8399d8; }
+.hero h1 { font-size: clamp(3.1rem, 8.6cqi, 6.4rem); line-height: .86; letter-spacing: -.065em; }
+.hero .copy > p { max-width: 42ch; margin: 24px 0; font-size: 1.125rem; font-weight: 600; line-height: 1.5; }
+.dots { margin-top: -290px; }
+.dots svg { display: block; width: 100%; height: auto; }
+.dots p { margin-top: 14px; font: 400 13px/1.4 var(--mono); }
+.dots.small { display: none; }
+
+/* ---------- parts ---------- */
+.part { padding-top: clamp(72px, 9cqi, 120px); scroll-margin-top: -32px; }
+.part > header { display: grid; gap: 14px; margin-bottom: 28px; }
+.part > header h2 { max-width: 24ch; text-wrap: balance; font-size: clamp(2.2rem, 5cqi, 3.6rem); line-height: .98; letter-spacing: -.05em; }
+.part > header p { max-width: 62ch; font-size: 1.125rem; }
+.part .stack-2 > figure + * { margin-top: 32px; }
+.group-demo { display: grid; gap: 40px; }
+.sent li { display: flex; align-items: center; gap: var(--s3); padding: 10px 0; font-weight: 600; }
+.sent li + li { border-top: 2px solid var(--edge); }
+.part > .after { margin-top: 36px; }
+.setup { max-width: 52rem; }
+.setup > * + * { margin-top: var(--s4); }
+.setup > h3 { margin-top: var(--s7); }
+.prompt { padding: var(--s4); border: var(--rule); background: var(--panel); font: 400 14px/1.6 var(--mono); white-space: pre-wrap; }
+
+/* ---------- long text ---------- */
+.legal { max-width: 44rem; }
+.legal > * + * { margin-top: var(--s4); }
+.legal > h2 { margin-top: 44px; }
+.legal > h3 { margin-top: var(--s5); }
+.legal > h3 + p { margin-top: 6px; }
+.legal li { padding-left: var(--s5); position: relative; }
+.legal li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.legal li + li { margin-top: var(--s3); }
+.legal mark { padding: 0 4px; background: var(--warn); color: inherit; font-weight: 600; }
+
+.site-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); margin-top: clamp(72px, 9cqi, 120px); padding-top: var(--s5); border-top: var(--rule); }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+
+@container (max-width: 60rem) {
+  .hero .copy { width: auto; }
+  .dots { margin-top: 40px; }
+  .dots.wide { display: none; }
+  .dots.small { display: block; }
+}
+@container (max-width: 44rem) {
+  .hero .copy { box-shadow: 8px 8px 0 #8399d8; }
+}

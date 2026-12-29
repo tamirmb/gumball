@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- The source of apps/web/public/share.png. Open it at 1200 by 630 and save a screenshot after changing it. -->
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<title>Gumball share image</title>
+<link rel="stylesheet" href="../apps/web/node_modules/@fontsource-variable/schibsted-grotesk/index.css">
+<style>
+body { position: relative; width: 1200px; height: 630px; margin: 0; overflow: hidden; background: #14244d; color: #fffdf7; font-family: "Schibsted Grotesk Variable", Arial, sans-serif; }
+svg { position: absolute; inset: auto 0 0; }
+div { position: absolute; left: 64px; top: 60px; width: 760px; padding: 40px 44px 44px; background: #fffdf7; color: #14244d; box-shadow: 16px 16px 0 #8399d8; }
+b { font-size: 34px; font-weight: 900; letter-spacing: -.045em; }
+h1 { margin: 22px 0; font-size: 122px; font-weight: 900; line-height: .86; letter-spacing: -.065em; word-spacing: .1em; }
+p { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.35; }
+</style>
+<svg width="1200" height="630" fill="#fffdf7"></svg>
+<div><b>gumball</b><h1>Count every token.</h1><p>Your Claude Code usage, on your own page, in your group, or on the public leaderboard.</p></div>
+<script>
+const heights = [6, 4, 7, 1, 5, 7, 3, 6, 5, 8, 2, 4, 7, 9, 5, 6, 4, 16, 8, 5, 28, 13, 7, 18, 11, 6, 21, 15, 9, 12];
+document.querySelector("svg").innerHTML = heights.flatMap((height, column) =>
+  Array.from({ length: 32 }, (_, row) => `<circle cx="${column * 40 + 20}" cy="${620 - row * 20}" r="${row < height / 1.4 ? 7.5 : 2}" opacity="${row < height / 1.4 ? 1 : .3}"/>`)).join("");
+</script>
+</html>

@@ -25,7 +25,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, then `brutal.css`), and `design/brutal.html` shows every part.
+- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, `brutal.css`, then `home.css`), and `design/brutal.html` shows every part.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
@@ -175,7 +175,7 @@ There are no pre-computed summaries. With 100 people and 400,000 rows (about a y
 
 ### Website
 
-Google sign-in through Better Auth. In the company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
+Google sign-in through Better Auth. The public site accepts any Google account. In a private company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
 
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
@@ -233,6 +233,8 @@ The owner can hide names on the leaderboard: members then see "Anonymous" for ev
 
 ## 9. Site pages
 
+- Home page for signed-out visitors at `/`, which shows My usage once signed in. Its numbers are made up and marked as samples.
+- Privacy policy and terms. What only the operator knows is in `apps/web/src/legal.ts`.
 - Sign-in, invite acceptance, device approval
 - Group: leaderboard, overview, people and invites, settings. Members only get the leaderboard and their own settings.
 - My usage: totals, models with an image to share, and linked devices

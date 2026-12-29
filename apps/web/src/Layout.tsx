@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { request } from "./api.js";
 import { Button } from "./components.js";
+import { SiteFooter } from "./PublicLayout.js";
 import { useSession } from "./queries.js";
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="stack-3">{children}</main>
+        <SiteFooter />
       </div>
     </div>
   );
