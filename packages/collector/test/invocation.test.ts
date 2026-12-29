@@ -10,6 +10,7 @@ test.each([
   ["C:\\Users\\sam\\npm-cache\\_npx\\1a2b\\node_modules\\gumball-sh\\dist\\cli.js", undefined, "npx gumball-sh"],
   ["/work/node_modules/.bin/gumball", "exec", "npx gumball-sh"],
   ["/tmp/bunx-501-gumball-sh@latest/node_modules/.bin/gumball", undefined, "bunx gumball-sh"],
+  ["/home/sam/.bun/install/cache/.bunx-501/gumball-sh@latest/node_modules/.bin/gumball", "exec", "bunx gumball-sh"],
   ["/opt/homebrew/bin/gumball", undefined, "gumball"],
 ])("recognizes how %s was started", (script, npmCommand, expected) => {
   expect(detectCommand(script, npmCommand)).toBe(expected);

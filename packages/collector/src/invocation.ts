@@ -7,7 +7,8 @@ let command = "gumball";
 
 /** npx and bunx keep packages in folders of their own, which they may clear at any time. */
 export function detectCommand(script: string, npmCommand: string | undefined): string {
-  if (/[\\/]bunx-/.test(script)) return `bunx ${PACKAGE}`;
+  // Checked first, because bunx also describes itself as "exec".
+  if (/[\\/]\.?bunx-/.test(script)) return `bunx ${PACKAGE}`;
   if (/[\\/](_npx|dlx)[\\/]/.test(script) || npmCommand === "exec") return `npx ${PACKAGE}`;
   return "gumball";
 }
