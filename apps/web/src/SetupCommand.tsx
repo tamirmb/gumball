@@ -1,8 +1,8 @@
 // How to link a computer, on the home page.
 import { CopyButton } from "./feedback.js";
 
-const COMMAND = "npx gumball-sh setup";
-const BUN_COMMAND = "bunx gumball-sh setup";
+const COMMAND = "npx gumballs setup";
+const BUN_COMMAND = "bunx gumballs setup";
 const PROMPT = `Set up Gumball on this computer. It uploads my Claude Code token counts to https://gumball.sh, and never prompts, code or file names.
 
 1. Check that "node --version" shows 22.13 or later. If not, stop and tell me.
