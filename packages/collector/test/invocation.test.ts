@@ -25,8 +25,9 @@ test("messages name a command that works for the person", () => {
 
 test("refused uploads are explained by reason, including unknown ones", () => {
   expect(describeRejections([])).toEqual([]);
-  expect(describeRejections(["hour_in_future", "some_new_rule", "some_new_rule"])).toEqual([
+  expect(describeRejections(["hour_in_future", "account_full", "some_new_rule", "some_new_rule"])).toEqual([
     "1 hourly totals had an impossible date. Check this machine's clock.",
+    "1 hourly totals did not fit, because your account stores as much as it can. Delete an old device on the website to make room.",
     "The server did not accept 2 hourly totals: some new rule.",
   ]);
 });
