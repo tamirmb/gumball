@@ -5,6 +5,7 @@
 @import "../../../design/theme.css";
 @import "../../../design/navy.css";
 @import "../../../design/brutal.css";
+@import "../../../design/home.css";
 
 /* Only what differs between a full browser window and the framed sample app. */
 :root { --font: "Schibsted Grotesk Variable", "Helvetica Neue", Arial, sans-serif; }

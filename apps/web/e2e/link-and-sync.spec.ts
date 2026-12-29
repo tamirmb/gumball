@@ -128,7 +128,7 @@ test("someone downloads their data and deletes their account", async ({ page }) 
   await expect(page.getByRole("button", { name: "Delete my account" })).toBeDisabled();
   await page.getByLabel("Type morgan@example.com to confirm").fill("morgan@example.com");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Count every token." })).toBeVisible();
 });
 
 test("a made-up code is refused", async ({ page }) => {

@@ -2,15 +2,18 @@ import { useMutation } from "@tanstack/react-query";
 import { request } from "./api.js";
 import { Button, CenteredPage, ErrorMessage } from "./components.js";
 
-export function SignInPage() {
-  // Return to the page that needed the sign-in, such as a device approval.
+function readReturnPath() {
   const parameters = new URLSearchParams(window.location.search);
-  const failed = parameters.has("error");
+  const hasFailed = parameters.has("error");
   parameters.delete("error");
   parameters.delete("error_description");
   const query = parameters.size > 0 ? `?${parameters}` : "";
-  const returnPath = window.location.pathname + query;
+  return { returnPath: window.location.pathname + query, hasFailed };
+}
 
+/** Everything needed to sign in. Afterwards people return to the page they are on, such as a device approval. */
+export function SignInActions({ isWide }: { isWide?: boolean }) {
+  const { returnPath, hasFailed } = readReturnPath();
   const signIn = useMutation({
     mutationFn: () =>
       request<{ url: string }>("POST", "/api/auth/sign-in/social", {
@@ -22,9 +25,8 @@ export function SignInPage() {
   });
 
   return (
-    <CenteredPage title="Sign in">
-      <p>See how your group uses Claude Code.</p>
-      <Button variant="primary" isWide disabled={signIn.isPending} onClick={() => signIn.mutate()}>
+    <div className="stack-2">
+      <Button variant="primary" isWide={isWide} disabled={signIn.isPending} onClick={() => signIn.mutate()}>
         Continue with Google
       </Button>
       {import.meta.env.DEV && (
@@ -41,9 +43,22 @@ export function SignInPage() {
           ))}
         </p>
       )}
-      {(failed || signIn.isError) && (
-        <ErrorMessage>Sign-in did not work. Make sure you use your company Google account.</ErrorMessage>
+      {(hasFailed || signIn.isError) && (
+        <ErrorMessage>Sign-in did not work. Try again, or use another Google account.</ErrorMessage>
       )}
+      <p className="small muted">
+        By continuing, you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.
+      </p>
+    </div>
+  );
+}
+
+/** Stands in for a page that needs a signed-in user. */
+export function SignInPage() {
+  return (
+    <CenteredPage title="Sign in">
+      <p>You need an account to open this page. Signing in for the first time creates one.</p>
+      <SignInActions isWide />
     </CenteredPage>
   );
 }
