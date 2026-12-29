@@ -117,11 +117,12 @@ test("a copy is saved before an existing database is migrated", () => {
   // Undo the last migration, so this looks like a database from the version before it.
   database.$client.exec(`
     DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
-    DROP TABLE invite_codes;
-    CREATE TABLE invites (id text PRIMARY KEY);
+    DROP TABLE public_daily_usage;
+    DROP TABLE public_devices;
+    DROP TABLE public_profiles;
   `);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([7]);
+  expect(snapshots()).toEqual([8]);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([7]);
+  expect(snapshots()).toEqual([8]);
 });

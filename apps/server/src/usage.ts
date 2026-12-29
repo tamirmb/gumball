@@ -4,6 +4,7 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { AppDatabase } from "./db/database.js";
 import { devices, usageBuckets } from "./db/schema.js";
 import { findReasonToRefuse } from "./unusualUsage.js";
+import { refreshPublicUsage } from "./publicUsage.js";
 
 /** Claude Code did not exist before this, so anything earlier is a mistake. */
 const EARLIEST_HOUR = Date.parse("2025-01-01T00:00:00Z");
@@ -114,6 +115,7 @@ export function storeUsage(
         })
         .run();
     });
+    refreshPublicUsage(transaction, device.userId, new Set(upload.buckets.map(({ hour }) => hour.slice(0, 10))));
     transaction
       .update(devices)
       .set({ lastSyncAt: new Date(), collectorVersion: upload.collectorVersion })

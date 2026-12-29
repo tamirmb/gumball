@@ -4,6 +4,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, notExists } from "dri
 import type { AppDatabase } from "./db/database.js";
 import { deviceCode, deviceShares, devices, orgMembers, pendingDeviceShares, usageBuckets, user } from "./db/schema.js";
 import { notFound, RequestError } from "./errors.js";
+import { refreshPublicUsage } from "./publicUsage.js";
 
 const TOKEN_PREFIX = "tcd_";
 /** Containers and remote machines each need their own, but nobody has this many. */
@@ -20,7 +21,7 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function sharedSince(includeHistory: boolean): Date {
+export function sharedSince(includeHistory: boolean): Date {
   return new Date(Date.now() - (includeHistory ? SHARED_HISTORY_IN_MILLISECONDS : 0));
 }
 
@@ -117,8 +118,11 @@ export function listDevices(database: AppDatabase, userId: string): DeviceSummar
 
 /** Removes the device and, through foreign keys, the usage it uploaded and who it was shared with. */
 export function deleteDevice(database: AppDatabase, userId: string, deviceId: string): void {
-  const result = database.delete(devices).where(and(eq(devices.id, deviceId), eq(devices.userId, userId))).run();
-  if (result.changes === 0) throw notFound();
+  database.transaction((transaction) => {
+    const result = transaction.delete(devices).where(and(eq(devices.id, deviceId), eq(devices.userId, userId))).run();
+    if (result.changes === 0) throw notFound();
+    refreshPublicUsage(transaction, userId);
+  });
 }
 
 function requireMembership(database: AppDatabase, userId: string, orgIds: string[]): void {

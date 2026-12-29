@@ -21,8 +21,10 @@ export function formatCost(usage: UsageTotals): string {
 /** Leaves out the "+ unpriced" part, for places that mention it separately. */
 export function formatKnownCost(usage: UsageTotals): string {
   if (usage.tokens > 0 && usage.unpricedTokens === usage.tokens) return "Unpriced";
-  return usage.cost > 0 && usage.cost < 0.01 ? "<$0.01" : dollars.format(usage.cost);
+  return formatDollars(usage.cost);
 }
+
+export const formatDollars = (cost: number) => (cost > 0 && cost < 0.01 ? "<$0.01" : dollars.format(cost));
 
 export const formatUsage = (usage: UsageTotals, metric: Metric) =>
   metric === "cost" ? formatCost(usage) : formatTokens(usage.tokens);

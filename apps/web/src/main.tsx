@@ -19,6 +19,8 @@ import { HomePage } from "./HomePage.js";
 import { InvitePage } from "./InvitePage.js";
 import { PrivacyPage, TermsPage } from "./LegalPages.js";
 import { NewGroupPage } from "./NewGroupPage.js";
+import { PublicLeaderboardPage, readPublicView } from "./PublicLeaderboardPage.js";
+import { PublicProfilePage } from "./PublicProfilePage.js";
 import { useSession } from "./queries.js";
 import { SignInPage } from "./SignInPage.js";
 import "./styles.css";
@@ -62,6 +64,7 @@ const router = createRouter({
     createRoute({ getParentRoute: () => rootRoute, path: "/", component: StartPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/privacy", component: PrivacyPage }),
     createRoute({ getParentRoute: () => rootRoute, path: "/terms", component: TermsPage }),
+    createRoute({ getParentRoute: () => rootRoute, path: "/leaderboard", component: PublicLeaderboardPage, validateSearch: readPublicView }),
     signedInRoute.addChildren([
       createRoute({ getParentRoute: () => signedInRoute, path: "/device", component: DevicePage }),
       createRoute({ getParentRoute: () => signedInRoute, path: "/account", component: AccountPage }),
@@ -69,6 +72,7 @@ const router = createRouter({
       createRoute({ getParentRoute: () => signedInRoute, path: "/new-group", component: NewGroupPage }),
       createRoute({ getParentRoute: () => signedInRoute, path: "/groups", component: GroupsPage }),
       createRoute({ getParentRoute: () => signedInRoute, path: "/groups/$orgId", component: GroupPage, validateSearch: readView }),
+      createRoute({ getParentRoute: () => signedInRoute, path: "/leaderboard/me", component: PublicProfilePage }),
     ]),
   ]),
 });

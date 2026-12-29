@@ -150,3 +150,60 @@ export const pendingDeviceShares = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.deviceCodeId, table.orgId] })],
 );
+
+/** People on the public leaderboard, which has nothing to do with orgs. */
+export const publicProfiles = sqliteTable("public_profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The only thing that identifies someone in public, in lower case. */
+  handle: text("handle").notNull().unique(),
+  /** Null after leaving. Only hidden people keep a row then, so that rejoining does not unhide them. */
+  joinedAt: integer("joined_at", { mode: "timestamp_ms" }),
+  /** Set by the moderation command. */
+  hiddenAt: integer("hidden_at", { mode: "timestamp_ms" }),
+});
+
+/** The devices someone chose to count on the public leaderboard. */
+export const publicDevices = sqliteTable(
+  "public_devices",
+  {
+    deviceId: text("device_id")
+      .primaryKey()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => publicProfiles.userId, { onDelete: "cascade" }),
+    /** Usage before this moment stays private. */
+    sharedSince: integer("shared_since", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("public_devices_user_id_idx").on(table.userId)],
+);
+
+/**
+ * What counts publicly, per UTC day. Always derived from usage_buckets, so that
+ * showing the leaderboard never has to read those. Holds no prices.
+ */
+export const publicDailyUsage = sqliteTable(
+  "public_daily_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => publicProfiles.userId, { onDelete: "cascade" }),
+    /** "YYYY-MM-DD" */
+    day: text("day").notNull(),
+    model: text("model").notNull(),
+    speed: text("speed").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    cacheReadTokens: integer("cache_read_tokens").notNull(),
+    cacheWrite5mTokens: integer("cache_write_5m_tokens").notNull(),
+    cacheWrite1hTokens: integer("cache_write_1h_tokens").notNull(),
+    webSearchCount: integer("web_search_count").notNull(),
+    responseCount: integer("response_count").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.day, table.model, table.speed] }),
+    index("public_daily_usage_day_idx").on(table.day),
+  ],
+);

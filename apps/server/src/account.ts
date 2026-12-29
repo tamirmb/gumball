@@ -4,6 +4,7 @@ import type { AppDatabase } from "./db/database.js";
 import { deviceCode, orgMembers, orgs, usageBuckets, user } from "./db/schema.js";
 import { listDevices } from "./devices.js";
 import { RequestError } from "./errors.js";
+import { exportPublicProfile } from "./publicLeaderboard.js";
 
 export function exportAccount(database: AppDatabase, userId: string) {
   const { name, email, hostedDomain, createdAt } = database.select().from(user).where(eq(user.id, userId)).get()!;
@@ -19,6 +20,7 @@ export function exportAccount(database: AppDatabase, userId: string) {
       .where(eq(orgMembers.userId, userId))
       .all(),
     devices: listDevices(database, userId),
+    publicLeaderboard: exportPublicProfile(database, userId),
     usage: database
       .select()
       .from(usageBuckets)
