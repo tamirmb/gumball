@@ -156,6 +156,10 @@ svg.px { display: block; flex: none; shape-rendering: crispEdges; }
 .term { position: relative; border: var(--rule); background: #101725; color: #d3dae6; }
 .term pre { padding: var(--s4); overflow-x: auto; font: 400 14px/1.7 var(--font); }
 .term .btn { position: absolute; top: var(--s2); right: var(--s2); }
+/* Unlike a command, a prompt is prose, so it wraps. The padding keeps it clear of the button. */
+.term .prompt { padding-top: 56px; white-space: pre-wrap; }
+/* On a phone the button would cover the command, so it gets a line of its own. */
+@media (max-width: 640px) { .term pre { padding-top: 56px; } }
 .term i { color: #59d1bd; font-style: normal; user-select: none; }
 .term b { color: #ffd84d; font-weight: 500; }
 .copyline { display: flex; border: var(--rule); }

@@ -1,5 +1,8 @@
 // Response bodies shared by the server, the site and the collector.
 
+/** Where the collector connects unless told otherwise. */
+export const DEFAULT_SERVER = "https://gumball.sh";
+
 export interface LinkedDevice {
   deviceId: string;
   deviceToken: string;
@@ -89,10 +92,11 @@ export interface OrgMember {
   isSharing: boolean;
 }
 
-export interface InviteSummary {
-  id: string;
+/** A group's one active invite. Only owners and admins get to see it. */
+export interface InviteCode {
+  /** Written as "ABCD-2345". */
+  code: string;
   expiresAt: string;
-  remainingUses: number;
 }
 
 export interface InvitePreview {
@@ -168,4 +172,46 @@ export interface GroupUsage {
   /** Null for viewers who do not manage the group. */
   overview: GroupOverview | null;
   unusualHours: UnusualHour[];
+}
+
+/** Public handles are lower case. */
+export const PUBLIC_HANDLE = { pattern: "[a-z0-9]+([-_][a-z0-9]+)*", minLength: 3, maxLength: 20 };
+
+/** Periods of the public leaderboard, all in UTC. */
+export const PUBLIC_PERIODS = ["today", "week", "month", "all"] as const satisfies readonly Period[];
+export type PublicPeriod = (typeof PUBLIC_PERIODS)[number];
+
+/** Everything the public may know about someone. Think twice before adding to it. */
+export interface PublicRank {
+  rank: number;
+  handle: string;
+  /** API-equivalent US dollars, without usage that has no known price. Null when none of it has one. */
+  cost: number | null;
+  /** True when some of the usage has no known price, so the real cost is higher. */
+  hasUnpricedUsage: boolean;
+  tokens: number;
+  activeDays: number;
+  /** True for the viewer's own row, when signed in. */
+  isMe: boolean;
+}
+
+export interface PublicLeaderboard {
+  rows: PublicRank[];
+  page: number;
+  pageCount: number;
+  /** The viewer's own row, on whatever page it is. */
+  me: PublicRank | null;
+}
+
+/** When a device starts to count publicly. "unchanged" is only for devices that already count. */
+export type PublicStart = "unchanged" | "now" | "30days";
+
+/** What someone chose for the public leaderboard. Only they can see this. */
+export interface PublicProfile {
+  handle: string;
+  /** False for someone hidden who has left. */
+  isJoined: boolean;
+  /** Hidden by a moderator. */
+  isHidden: boolean;
+  devices: { deviceId: string; sharedSince: string }[];
 }

@@ -15,8 +15,8 @@ COPY apps/web apps/web
 COPY design design
 RUN pnpm --filter @gumball/web build
 # Served by the site itself, so people can install the collector without a package registry.
-RUN pnpm --filter @gumball/collector build \
-  && pnpm --filter @gumball/collector pack --out /app/apps/web/dist/collector.tgz
+RUN pnpm --filter gumballs build \
+  && pnpm --filter gumballs pack --out /app/apps/web/dist/collector.tgz
 
 FROM base
 RUN pnpm install --frozen-lockfile --prod --filter "@gumball/server..."

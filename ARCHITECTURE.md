@@ -25,7 +25,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, then `brutal.css`), and `design/brutal.html` shows every part.
+- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, `brutal.css`, then `home.css`), and `design/brutal.html` shows every part.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 
@@ -42,7 +42,8 @@ deploy/              Compose file, Caddyfile, Litestream config
 
 ### Commands
 
-- `login`: link this machine to an account
+- `setup`: `login` if needed, then `sync`, then `install-hook`, or `install-schedule` where hooks are blocked. Safe to run again.
+- `login`: link this machine to an account. The server is `https://gumball.sh` unless `--server` says otherwise.
 - `sync`: upload new totals (`--dry-run` sends nothing and shows a summary; `--dry-run --json` prints the exact payload)
 - `status`: account, last sync, pending totals
 - `install-hook` and `uninstall-hook`, `install-schedule` and `uninstall-schedule`
@@ -50,7 +51,11 @@ deploy/              Compose file, Caddyfile, Litestream config
 
 ### Installing
 
-The site serves the collector as an npm package at `/collector.tgz`, so no package registry is involved. Running the same `npm install -g` again updates it.
+The collector is the npm package `gumballs`, whose command is `gumball`. `npx gumballs setup` or `bunx gumballs setup` is all most people run. The site also serves it at `/collector.tgz`, which needs no registry.
+
+npx and bunx run packages from a cache that can disappear, so the hook and the schedule never point there. `setup`, `install-hook` and `install-schedule` copy the program, which is a single file, to `gumball.mjs` in the user's config directory and run that copy. They always replace it. Any other command replaces it only when it is itself a newer version. The copy never downloads anything, so an update always starts with the person: `npx gumballs@latest setup`. The copy stays after `logout` and `uninstall-hook`, because a Claude Code session that is still open may run the old hook once more. Without a login it does nothing.
+
+Background runs use the Node they were installed with. If Bun runs the collector, they use a Node on PATH, or Bun itself if there is none.
 
 ### Reading transcripts
 
@@ -120,8 +125,9 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 ### Validation
 
 - **Reject:** negative counts, thinking tokens above output tokens, hours in the future or before 2025
+- **Refuse one by one, with a reason:** totals at least five times beyond those hints, and new rows once an account stores 200,000. The rest of the upload is kept, and stored rows can still be updated.
 - **Accept but show to managers:** hours with more tokens than the responses could hold, or more than one person could use (`unusualUsage.ts`)
-- **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
+- **Outdated collector:** the API supports old schema versions until they are retired. Those, and collectors below the minimum in `collectorVersion.ts`, get `426 collector_outdated`. The collector then says how to update, also in `status` after an automatic sync.
 
 ## 5. Data model
 
@@ -131,13 +137,16 @@ The site only speaks of groups. In the code, a group is an **org**: the boundary
 
 - **orgs:** name, optional custom address, allowed Google domain, timezone, whether members see individuals, whether names are hidden
 - **org_members:** org, user, role (owner, admin, member), nickname
-- **invites:** org, hashed token, expiry, remaining uses
+- **invite_codes:** org, readable code, expiry. At most one per org.
 - **devices:** user, name, hashed token, collector version, last sync, revoked date
 - **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
 - **pending_device_shares:** the choices made while approving a login, until the collector picks it up
+- **public_profiles:** who is on the public leaderboard: user, handle, joined date, hidden date. Someone who leaves while hidden keeps a row, so that joining again does not unhide them.
+- **public_devices:** the devices that count publicly, and since when
+- **public_daily_usage:** what counts publicly per user, UTC day, model and speed, derived from `usage_buckets`
 - **usage_buckets:** the fields in section 4, plus user, device, source and parser version
 
-Leaderboards and overviews are queries over an org's members, not stored. Subgroups were removed in migration `0006`, which dropped the `groups` and `group_members` tables. Adding them back means new tables and a new migration.
+Group leaderboards and overviews are queries over an org's members, not stored. Subgroups were removed in migration `0006`, which dropped the `groups` and `group_members` tables. Adding them back means new tables and a new migration.
 
 Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 
@@ -163,17 +172,35 @@ Trend charts sum by UTC hour in SQL, then combine hours into local hours, days o
 
 Reports use **current** membership: someone who leaves drops out of past periods too.
 
-There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
+Groups have no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
+
+### Public leaderboard
+
+`publicLeaderboard.ts` ranks from `public_daily_usage`, so a public view never reads `usage_buckets`. Whenever someone uploads, joins, leaves, or changes or deletes a device, `publicUsage.ts` counts the affected days again from the buckets. It never adds differences, because a newer parser can lower a count. Hours flagged by `unusualUsage.ts` are left out. Costs are calculated when the page is viewed, as everywhere else.
+
+With 1,000 people and a year of daily use, adding up all time takes about 0.6 seconds and a month under 0.1. The sums are therefore kept in memory for a minute. Who is listed, under which handle, and who is hidden is read every time.
+
+Only the fields of `PublicRank` ever leave the server. To hide someone, run this next to the app:
+
+```
+docker compose exec app node --import tsx src/moderate.ts hide <handle>      # or: unhide <handle>, list
+```
+
+Someone who deletes their whole account while hidden is forgotten, and could return with a new one.
 
 ## 8. Sign-in and permissions
 
 ### Website
 
-Google sign-in through Better Auth. In the company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
+Google sign-in through Better Auth. The public site accepts any Google account. In a private company deployment, the provider-level `hd` setting restricts sign-in to one Workspace domain, and Better Auth enforces it on the server. Matching on email suffix alone is not sufficient.
 
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
 An org can have a custom address, such as `/groups/acme`, set when creating it or later by an owner. It is unique and works in place of the org ID in every org route. After a change the old address stops working and anyone can take it. Links by ID always work. The IDs of orgs are 24 random lowercase letters and digits, and addresses are at most 20 characters, so neither can be mistaken for the other.
+
+Each org has at most one invite code: 8 random characters that work for 7 days, for any number of people. When a manager looks and it has expired, a new one takes its place. Managers can also replace it at any time, which ends the old one at once. The org is the table's primary key, so two codes can never be active together.
+
+Unlike device tokens, invite codes are stored readable, so managers can look the current one up again. The price is that anyone who can read the database or a backup could join a group until its code expires. New members see only what members may see, and managers see who joined. A code is also short enough to guess at, about 850 billion possibilities, so the invite routes need a rate limit.
 
 `apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the inputs. Existing addresses keep working.
 
@@ -185,6 +212,16 @@ An org can have a custom address, such as `/groups/acme`, set when creating it o
 4. Better Auth's own `/device/token` and `/device/approve` endpoints are disabled. The first would hand the collector a **full session token**, and the second would skip the sharing choices.
 
 A device token can only upload usage and read its own sync status. It is stored hashed on the server, and in a file only the user can read on their machine. Users can revoke it from the site.
+
+### Limits
+
+`apps/server/src/rateLimit.ts` limits requests under `/api/v1`, counted in memory because one app container runs at a time. Too many get a 429 with `Retry-After`. Better Auth limits `/api/auth` itself.
+
+- **By address:** everything, including failed sign-ins, with lower limits for collector logins, invites and public pages. Sized for an office behind one address. The address comes from the `X-Forwarded-For` header that Caddy sets. IPv6 addresses count per /64.
+- **By device:** uploads and status.
+- **By person:** everything else, with lower limits for reports, invite attempts and creating groups.
+
+One account can own 20 groups and hold 100 devices. Linking a new device removes unlinked ones that have no usage.
 
 ### Who can do what
 
@@ -199,7 +236,7 @@ A device token can only upload usage and read its own sync status. It is stored 
 Finer rules:
 
 - Deleting a group takes its invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
-- Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
+- Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down. Removing someone also ends the invite code. Leaving does not.
 - Only owners and admins see the overview, the member list, emails and who is sharing. The server leaves that data out for members, not just the site.
 - People may always leave the org.
 
@@ -213,7 +250,10 @@ The owner can hide names on the leaderboard: members then see "Anonymous" for ev
 
 ## 9. Site pages
 
+- Home page for signed-out visitors at `/`, which shows My usage once signed in. Its numbers are made up and marked as samples.
+- Privacy policy and terms. What only the operator knows is in `apps/web/src/legal.ts`.
 - Sign-in, invite acceptance, device approval
+- Public leaderboard, which needs no sign-in, and joining or leaving it
 - Group: leaderboard, overview, people and invites, settings. Members only get the leaderboard and their own settings.
 - My usage: totals, models with an image to share, and linked devices
 - My groups: every group you are in or can join, and creating a new one
@@ -224,7 +264,7 @@ The owner can hide names on the leaderboard: members then see "Anonymous" for ev
 
 These run inside the app and are safe to run twice:
 
-- Daily: remove expired invites, sessions and device codes, and database copies older than 30 days
+- Daily: remove expired invite codes, sessions and device codes, and database copies older than 30 days
 
 ## 11. Deployment and operations
 

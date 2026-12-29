@@ -20,7 +20,7 @@ docker compose build                       # or set IMAGE in .env and run: docke
 docker compose up -d --wait
 ```
 
-Open the site, sign in, and create the first group. Coworkers get their install command on the "My usage" page.
+Open the site, sign in, and create the first group. The setup commands on the site always link to `https://gumball.sh`. On any other domain, tell people to run `npx gumballs setup --server https://<your domain>` instead.
 
 If the app does not start, `docker compose logs restore app caddy` usually says why. A wrong bucket or key stops it on purpose, so it never runs without backups.
 

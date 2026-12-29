@@ -69,6 +69,8 @@ function drawDotPattern(context: Context, width: number, height: number) {
   for (let x = 6; x < width; x += 12) for (let y = 6; y < height; y += 12) drawDot(context, x, y, 3);
 }
 
+const LOGO_FONT = 'italic 900 40px "Fraunces"';
+
 export async function drawShareImage({ highlights, parts, outlines, total, period }: {
   highlights: Highlight[];
   parts: Part[];
@@ -81,7 +83,7 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   const font = (weight: number, size: number) => `${weight} ${size}px ${style.fontFamily}`;
   const mono = (weight: number, size: number) => `${weight} ${size}px ${style.getPropertyValue("--mono")}`;
   // A canvas does not wait for fonts, and silently uses another one instead.
-  await Promise.all([font(900, 20), font(400, 20), mono(400, 20), mono(500, 20)].map((name) => document.fonts.load(name)));
+  await Promise.all([font(900, 20), font(400, 20), mono(400, 20), mono(500, 20), LOGO_FONT].map((name) => document.fonts.load(name)));
 
   const colors = readColors(parts.map(({ shade }) => shade).filter((shade) => shade !== "rank-others"));
   const bodyHeight = Math.max(GAUGE.height, parts.length * LIST.rowHeight);
@@ -127,7 +129,7 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
 
   // The title. The name of the site takes the place of the period switch.
   write("My usage", PADDING, TITLE_BASELINE, { font: font(900, 88), color: colors.ink, spacing: -4.84, wordSpacing: 8.8 });
-  const brandLook = { font: font(900, 26), color: colors.ink, spacing: -1.17 };
+  const brandLook = { font: LOGO_FONT, color: colors.ink, spacing: -1.8 };
   const brandMiddle = TITLE_BASELINE - 31;
   context.font = brandLook.font;
   context.letterSpacing = `${brandLook.spacing}px`;

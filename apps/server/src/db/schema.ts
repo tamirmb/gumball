@@ -103,19 +103,15 @@ export const orgMembers = sqliteTable(
   ],
 );
 
-export const invites = sqliteTable(
-  "invites",
-  {
-    id: text("id").primaryKey(),
-    orgId: text("org_id")
-      .notNull()
-      .references(() => orgs.id, { onDelete: "cascade" }),
-    tokenHash: text("token_hash").notNull().unique(),
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-    remainingUses: integer("remaining_uses").notNull(),
-  },
-  (table) => [index("invites_org_id_idx").on(table.orgId)],
-);
+/** At most one per org. A new code replaces the old one, which then never works again. */
+export const inviteCodes = sqliteTable("invite_codes", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => orgs.id, { onDelete: "cascade" }),
+  /** Readable, so managers can look it up again. In upper case, without the dash. */
+  code: text("code").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+});
 
 /** The owner's consent for one org to see one device's usage. */
 export const deviceShares = sqliteTable(
@@ -153,4 +149,61 @@ export const pendingDeviceShares = sqliteTable(
     sharedSince: integer("shared_since", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.deviceCodeId, table.orgId] })],
+);
+
+/** People on the public leaderboard, which has nothing to do with orgs. */
+export const publicProfiles = sqliteTable("public_profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The only thing that identifies someone in public, in lower case. */
+  handle: text("handle").notNull().unique(),
+  /** Null after leaving. Only hidden people keep a row then, so that rejoining does not unhide them. */
+  joinedAt: integer("joined_at", { mode: "timestamp_ms" }),
+  /** Set by the moderation command. */
+  hiddenAt: integer("hidden_at", { mode: "timestamp_ms" }),
+});
+
+/** The devices someone chose to count on the public leaderboard. */
+export const publicDevices = sqliteTable(
+  "public_devices",
+  {
+    deviceId: text("device_id")
+      .primaryKey()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => publicProfiles.userId, { onDelete: "cascade" }),
+    /** Usage before this moment stays private. */
+    sharedSince: integer("shared_since", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("public_devices_user_id_idx").on(table.userId)],
+);
+
+/**
+ * What counts publicly, per UTC day. Always derived from usage_buckets, so that
+ * showing the leaderboard never has to read those. Holds no prices.
+ */
+export const publicDailyUsage = sqliteTable(
+  "public_daily_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => publicProfiles.userId, { onDelete: "cascade" }),
+    /** "YYYY-MM-DD" */
+    day: text("day").notNull(),
+    model: text("model").notNull(),
+    speed: text("speed").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    cacheReadTokens: integer("cache_read_tokens").notNull(),
+    cacheWrite5mTokens: integer("cache_write_5m_tokens").notNull(),
+    cacheWrite1hTokens: integer("cache_write_1h_tokens").notNull(),
+    webSearchCount: integer("web_search_count").notNull(),
+    responseCount: integer("response_count").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.day, table.model, table.speed] }),
+    index("public_daily_usage_day_idx").on(table.day),
+  ],
 );

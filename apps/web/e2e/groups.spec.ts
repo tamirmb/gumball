@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-async function signedInPage(browser: Browser, person: string, path = "/"): Promise<Page> {
+async function signedInPage(browser: Browser, person: string, path = "/sign-in"): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto(path);
   await page.getByRole("link", { name: person }).click();
@@ -35,10 +35,22 @@ test("an owner sets up a group, invites someone, and they choose what to share",
   await expect(owner).toHaveURL(/\/groups\/acme-inc(\?|$)/);
 
   await openTab(owner, "People");
-  await owner.getByRole("button", { name: "Create invite link" }).click();
-  const link = await owner.getByTestId("invite-link").innerText();
+  const oldCode = await owner.getByTestId("invite-code").innerText();
+  await owner.getByRole("button", { name: "Regenerate" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Regenerate" }).click();
+  await expect(owner.getByTestId("invite-code")).not.toHaveText(oldCode);
+  const code = await owner.getByTestId("invite-code").innerText();
+  const link = new URL(await owner.getByTestId("invite-link").innerText());
 
-  const member = await signedInPage(browser, "Alex", new URL(link).pathname + new URL(link).search);
+  // The link leads to the same page as typing the code, and the old code is gone.
+  const member = await signedInPage(browser, "Alex", link.pathname + link.search);
+  await expect(member.getByText("You will become a member of Acme.")).toBeVisible();
+  await member.goto("/groups");
+  await member.getByLabel("Invite code").fill(oldCode);
+  await member.getByRole("button", { name: "Continue" }).click();
+  await expect(member.getByRole("alert")).toContainText("This invite code is wrong or no longer works.");
+  await member.getByLabel("Invite code").fill(code.replace("-", "").toLowerCase());
+  await member.getByRole("button", { name: "Continue" }).click();
   await expect(member.getByText("You will become a member of Acme.")).toBeVisible();
   await member.getByRole("button", { name: "Join Acme" }).click();
   await expect(member.getByText("You are not sharing any usage with Acme yet.")).toBeVisible();
@@ -54,15 +66,15 @@ test("an owner sets up a group, invites someone, and they choose what to share",
   // Like the real collector, this request carries no browser cookies.
   const response = await request.post("/api/auth/device/code", { data: { client_id: "gumball-collector" } });
   expect(response.status()).toBe(200);
-  const code = (await response.json()) as { user_code: string; device_code: string };
-  await member.goto(`/device?user_code=${code.user_code}`);
+  const login = (await response.json()) as { user_code: string; device_code: string };
+  await member.goto(`/device?user_code=${login.user_code}`);
   await expect(member.getByText("Share this device's usage with Acme?")).toBeVisible();
   await expect(member.getByRole("button", { name: "Approve" })).toBeDisabled();
   await member.getByLabel("Yes, including the last 30 days").check();
   await member.getByRole("button", { name: "Approve" }).click();
   await expect(member.getByRole("heading", { name: "Device linked" })).toBeVisible();
   const linked = await request.post("/api/v1/device/token", {
-    data: { deviceCode: code.device_code, deviceName: "Alex laptop" },
+    data: { deviceCode: login.device_code, deviceName: "Alex laptop" },
   });
   expect(linked.status()).toBe(200);
   const { deviceToken } = (await linked.json()) as { deviceToken: string };

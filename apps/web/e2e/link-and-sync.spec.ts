@@ -112,6 +112,9 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Link this computer" })).toBeVisible();
+  await expect(page.getByTestId("setup-command")).toHaveText("$ npx gumballs setup");
+  await page.getByRole("button", { name: "Coding agent" }).click();
+  await expect(page.getByTestId("agent-prompt")).toContainText("/SETUP.md");
   await expect(run("status")).rejects.toThrow("no longer recognizes this device");
   expect(await run("logout")).toContain("no longer linked");
   // A local test server must not affect a later login to a real one.
@@ -128,7 +131,7 @@ test("someone downloads their data and deletes their account", async ({ page }) 
   await expect(page.getByRole("button", { name: "Delete my account" })).toBeDisabled();
   await page.getByLabel("Type morgan@example.com to confirm").fill("morgan@example.com");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Know where your tokens go." })).toBeVisible();
 });
 
 test("a made-up code is refused", async ({ page }) => {

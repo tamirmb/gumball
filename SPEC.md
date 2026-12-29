@@ -5,7 +5,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Goals and phasing
 
 - **Phase 1 (MVP):** company visibility. Group leaderboards and dashboards for the Claude suite, with data from local log parsing. Hosted on a VPS.
-- **Phase 2:** public competition. Unlisted and public boards, engagement features.
+- **Phase 2:** public competition. One public leaderboard of individuals (built), later engagement features.
 - **Later:** OpenTelemetry ingest, other agents (Codex, OpenCode, Cursor, Gemini CLI), vendor admin API connectors, personal heatmap, self-hosted release.
 
 ## Design constraints
@@ -44,7 +44,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 
 ## Collector CLI
 
-- One-command install. `login` uses a browser or device-code flow and links the device to the user.
+- One-command install: `npx gumballs setup`. It uses a browser or device-code flow and links the device to the user.
 - `sync` uploads new records since the last cursor. On first run it backfills whatever transcripts are still on disk. Claude Code deletes old ones (30 days by default, `cleanupPeriodDays`), so earlier history is not recoverable.
 - Automatic sync through a Claude Code `SessionEnd`/`Stop` hook, with a periodic scheduled job as a fallback.
 - `--dry-run` sends nothing and shows a summary by day or hour. Adding `--json` prints exactly what would be sent.
@@ -66,7 +66,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 ## Group features (MVP focus)
 
 - **Group management:**
-  - create groups, invite links, and domain-restricted auto-join
+  - create groups, one temporary invite code per group (also as a link), and domain-restricted auto-join
   - optional custom address for a group, chosen when creating it or later in its settings. Free for now, but built so it can become a paid feature.
   - No CSV import or directory sync in the MVP.
 - **Roles:** owner, admin and member of a group.
@@ -80,7 +80,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - adoption: active users out of members, per day and per week
   - entrypoint mix and model mix
   - sessions, messages and active days per member
-- **Visibility (MVP):** everyone in a group can open its page. Nobody else can. Unlisted and public come in Phase 2.
+- **Visibility (MVP):** everyone in a group can open its page. Nobody else can.
 - **Member privacy:**
   - opt in once per device and group, when linking the device.
   - sharing starts at approval, with a checkbox to include the previous 30 days
@@ -88,8 +88,17 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - a setting for whether members see the leaderboard at all (owners and admins always do)
   - a setting to show members "Anonymous" instead of names on the leaderboard (owners, admins and the person themselves still see names)
 - **Admin reporting:** CSV export.
-- **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates and future timestamps.
+- **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates. Future timestamps and totals far beyond any doubt are refused.
 - **Account controls:** data export, and deletion of devices, accounts and data.
+
+## Public leaderboard
+
+- One board for individuals, which anyone can view without signing in. It never shows groups or who is in them.
+- **Joining is a separate opt-in.** Sharing with a group does not put anyone on it. People choose a unique handle, which devices count, and whether to include the previous 30 days. Devices linked later do not count until chosen.
+- **Shown to everyone:** rank, handle, API-equivalent cost, tokens and active days. Nothing else.
+- **Periods:** today, this week, this month and all time, in UTC.
+- **Leaving** takes effect immediately.
+- **Trust:** labeled as self-reported. Hours that cannot be right do not count, and a moderator can hide people.
 
 ## Minimal personal view (MVP)
 
@@ -104,7 +113,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
 - OpenTelemetry ingest
 - Non-Claude agents
 - Vendor admin API connector
-- Public and unlisted leaderboards
+- Unlisted leaderboards, and public ones for groups
 - Saved leaderboard views
 - Self-hosted packaging
 

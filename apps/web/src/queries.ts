@@ -1,4 +1,4 @@
-import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember } from "@gumball/shared";
+import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember, PublicProfile } from "@gumball/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFeedback } from "./feedback.js";
 import { request, RequestError, type BrowserSession } from "./api.js";
@@ -37,6 +37,13 @@ export const useGroupUsage = (orgId: string, query: string) =>
     placeholderData: keepPreviousData,
   });
 
+export const usePublicProfile = (isSignedIn: boolean) =>
+  useQuery({
+    queryKey: ["public-profile"],
+    queryFn: () => request<PublicProfile | null>("GET", "/api/v1/me/public-profile"),
+    enabled: isSignedIn,
+  });
+
 export interface Change {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
@@ -64,14 +71,17 @@ export function useChange<Result = void>(leavePage?: () => Promise<void>) {
 }
 
 const MESSAGES: Record<string, string> = {
+  rate_limited: "Too many requests. Wait a few minutes, then try again.",
+  too_many_groups: "You own as many groups as one account can have. Delete one first.",
   forbidden: "You do not have permission to do that.",
   not_found: "That no longer exists, or you no longer have access to it.",
   address_taken: "Another group already uses that address.",
+  handle_taken: "That handle is not available. Try another one.",
   upgrade_required: "Your plan does not include that.",
   nickname_taken: "Someone here already uses that name.",
   last_owner: "Every group with other people in it needs an owner. Make someone else an owner first.",
   no_workspace_domain: "Your account is not part of a Google Workspace domain.",
-  invite_not_valid: "This invite has expired or was already used. Ask for a new one.",
+  invite_not_valid: "This invite code is wrong or no longer works. Check it, or ask for a new one.",
 };
 
 export function describeError(error: Error): string {

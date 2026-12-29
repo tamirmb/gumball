@@ -115,8 +115,9 @@ td > .tag:not(.you):first-child { margin-left: 0; }
 .tiles > div { padding: var(--s4) var(--s4) 20px; }
 .tiles dt { font-size: 14px; font-weight: 500; }
 .tiles dd.v { margin: 14px 0 4px; font-size: clamp(1.7rem, 4cqi, 2.6rem); font-weight: 500; line-height: 1.05; letter-spacing: -.05em; }
-.bar { height: 8px; }
-.bar > span { background: var(--dots) left center / 8px 8px round space; }
+/* Solid on a pale track, so the length reads at a glance. */
+.bar { height: 8px; background-color: color-mix(in srgb, var(--series) 16%, transparent); }
+.bar > span { background: var(--series); }
 .bar.hidden { height: 14px; }
 .bars li + li { margin-top: var(--s4); }
 .bars .bar { margin-top: 6px; }

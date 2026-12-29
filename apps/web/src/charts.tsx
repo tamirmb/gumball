@@ -100,7 +100,7 @@ export function TrendChart({ trend, metric, title }: { trend: Trend; metric: Met
   );
 }
 
-/** A row of dots whose length compares a value with the largest one next to it. */
+/** A bar whose length compares a value with the largest one next to it. */
 export function Bar({ share, isHidden = false }: { share: number; isHidden?: boolean }) {
   return (
     <span aria-hidden className={isHidden ? "bar hidden" : "bar"}>

@@ -1,0 +1,29 @@
+/* The logo, and the bar at the top of every page. Load after brutal.css. */
+.brand { font: italic 900 2.75rem/1 "Fraunces", Georgia, serif; letter-spacing: -.045em; word-spacing: 0; }
+.site-foot .brand { font-size: 1.9rem; }
+
+/* It spans the window: the logo at the left edge, links at the right, and a full-height block that ends it. */
+.app-in > .topbar { flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: 80px; margin-inline: calc(50% - 50cqi); padding: 0 0 0 32px; }
+.topbar .brand { padding-bottom: 8px; }
+.topbar nav { flex: 1; align-items: center; justify-content: flex-end; gap: 0 28px; padding: 0 28px; }
+.topbar .navlink { font-size: 16px; font-weight: 600; }
+.topbar .navlink[aria-current="page"] { font-weight: 700; }
+.bar-end { display: flex; align-items: center; padding: 0 28px; border: 0; border-left: 2px solid var(--ink); background: none; color: var(--ink); font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.bar-end.is-filled, .bar-end:hover { background: var(--ink); color: var(--paper); }
+.bar-end.is-filled:hover { background: var(--shade); color: #14244d; }
+.bar-end:focus-visible { outline-offset: -6px; }
+
+@container (max-width: 56rem) {
+  /* With an account there are more links than fit, so they get a row of their own. */
+  .app-in > .topbar.has-account { flex-wrap: wrap; }
+  .topbar.has-account .bar-end { order: 1; min-height: 64px; margin-left: auto; }
+  .topbar.has-account nav { order: 2; flex-basis: 100%; justify-content: flex-start; margin-left: -16px; padding: 4px 16px; border-top: 2px solid var(--ink); }
+}
+@container (max-width: 44rem) {
+  .brand { font-size: 2.1rem; }
+  .app-in > .topbar { min-height: 64px; padding-inline: 16px 0; }
+  .topbar .brand { padding-bottom: 6px; }
+  .topbar nav { order: 0; flex-basis: auto; gap: 0 18px; padding: 0 16px; }
+  .topbar .navlink, .bar-end { font-size: 15px; }
+  .bar-end { padding: 0 18px; }
+}

@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { access } from "node:fs/promises";
 import { hostname } from "node:os";
 import { parseArgs } from "node:util";
+import { DEFAULT_SERVER } from "@gumball/shared";
 import packageJson from "../package.json" with { type: "json" };
 import { createBuckets, createUploads } from "./buckets.js";
-import { findStableNode, HOOK_COMMAND, installHook, isHookInstalled, runHook, uninstallHook } from "./hook.js";
-import { installSchedule, isScheduleInstalled, uninstallSchedule } from "./schedule.js";
+import { areOwnHooksBlocked, findStableNode, HOOK_COMMAND, installHook, isHookInstalled, runHook, uninstallHook } from "./hook.js";
+import { gumball } from "./invocation.js";
+import { installProgram, recognizeCommand, updateProgram } from "./program.js";
+import { describeRejections } from "./rejections.js";
+import { installSchedule, isScheduleInstalled, isScheduleSupported, uninstallSchedule } from "./schedule.js";
 import {
   fetchStatus,
   normalizeServerUrl,
@@ -16,6 +21,7 @@ import {
   waitForApproval,
 } from "./server.js";
 import {
+  forgetAutomaticSync,
   loadAutomaticSync,
   loadLogin,
   loadPreviousLogin,
@@ -33,13 +39,15 @@ import {
 import { formatSummary } from "./summary.js";
 import { defaultTranscriptDirectory, scanTranscripts } from "./transcripts.js";
 
-const USAGE = `Gumball: group leaderboards for Claude Code usage
+const describeUsage = () => `Gumball: group leaderboards for Claude Code usage
 
-Usage: gumball <command>
+Usage: ${gumball("<command>")}
 
-  login --server <url>   Link this machine to your account
+  setup                  Link this machine, upload your usage and keep it up to date
+    --server <url>       Where to connect (default: ${DEFAULT_SERVER})
     --name <name>        Name for this machine (default: its hostname)
     --no-browser         Print the approval link without opening it
+  login                  Only link this machine, with the same options as setup
   sync                   Upload new usage
     --dry-run            Show your usage without sending anything
     --by day|hour        Group the dry run by local day (default) or hour
@@ -68,11 +76,11 @@ function parseCommand() {
       },
     });
   } catch (error) {
-    throw new Error(`${(error as Error).message}\n\n${USAGE}`);
+    throw new Error(`${(error as Error).message}\n\n${describeUsage()}`);
   }
 }
 
-/** This program's own path, which the hook and background syncs start again. */
+/** This program's own path. It can be in a temporary folder, so the hook and the schedule use a copy. */
 const script = process.argv[1]!;
 
 type Options = ReturnType<typeof parseCommand>["values"];
@@ -90,7 +98,7 @@ function openBrowser(url: string): void {
 
 async function requireLogin() {
   const login = await loadLogin();
-  if (!login) throw new Error("This machine is not linked yet. Run: gumball login --server <url>");
+  if (!login) throw new Error(`This machine is not linked yet. Run: ${gumball("setup")}`);
   return login;
 }
 
@@ -109,13 +117,7 @@ async function collect(login: Login | undefined) {
   return { directory, scan, buckets, uploaded, pending: selectPending(buckets, uploaded) };
 }
 
-async function login(options: Options) {
-  if (!options.server) throw new Error("Missing the server address. Use: gumball login --server <url>");
-  const existing = await loadLogin();
-  if (existing) {
-    throw new Error(`Already linked to ${existing.accountEmail}. Run gumball logout first.`);
-  }
-  const serverUrl = normalizeServerUrl(options.server);
+async function link(serverUrl: string, options: Options): Promise<Login> {
   const code = await requestDeviceCode(serverUrl);
   const approvalUrl = new URL(code.verification_uri_complete, serverUrl);
   if (approvalUrl.origin !== serverUrl) throw new Error("The server returned an unexpected approval link.");
@@ -124,12 +126,73 @@ async function login(options: Options) {
 
   const linked = await waitForApproval(serverUrl, code, options.name ?? hostname());
   const uploadSince = uploadSinceFor(await loadPreviousLogin(), serverUrl, linked.accountEmail, Date.now());
-  await saveLogin({ serverUrl, ...linked, uploadSince });
+  const login = { serverUrl, ...linked, uploadSince };
+  await saveLogin(login);
   console.log(`\nLinked to ${linked.accountEmail}.`);
   if (uploadSince > 0) {
     console.log("This machine was linked to a different account before, so its earlier usage will not be uploaded.");
   }
-  console.log("Next, run gumball sync to upload your usage, then gumball install-hook to keep it up to date.");
+  return login;
+}
+
+async function login(options: Options) {
+  const existing = await loadLogin();
+  if (existing) {
+    throw new Error(`Already linked to ${existing.accountEmail}. Run ${gumball("logout")} first.`);
+  }
+  await link(normalizeServerUrl(options.server ?? DEFAULT_SERVER), options);
+  console.log(`Next, run ${gumball("setup")} to upload your usage and keep it up to date.`);
+}
+
+/** Keeps a link that still works, so that setup can be run again at any time. */
+async function linkOnce(options: Options): Promise<Login> {
+  const existing = await loadLogin();
+  // Without --server, an existing link decides. Running setup again must not ask for the address.
+  const serverUrl = normalizeServerUrl(options.server ?? existing?.serverUrl ?? DEFAULT_SERVER);
+  if (!existing) return link(serverUrl, options);
+  if (existing.serverUrl !== serverUrl) {
+    throw new Error(`This machine is linked to ${existing.serverUrl}. To switch, run ${gumball("logout")} first.`);
+  }
+  try {
+    await fetchStatus(existing.serverUrl, existing.deviceToken);
+  } catch (error) {
+    if (!(error instanceof ServerError && error.status === 401)) throw error;
+    console.log("This machine was unlinked on the website, so it needs a new approval.\n");
+    await removeLogin();
+    return link(serverUrl, options);
+  }
+  console.log(`Already linked to ${existing.accountEmail}.`);
+  return existing;
+}
+
+async function setup(options: Options) {
+  const { accountEmail, serverUrl } = await linkOnce(options);
+  const problems: string[] = [];
+  // One failed step does not stop the others, because automatic sync also makes up for a failed upload.
+  const attempt = (step: () => Promise<void>) => step().catch((error: Error) => void problems.push(error.message));
+
+  await attempt(async () => {
+    const directory = defaultTranscriptDirectory();
+    if (await access(directory).then(() => true, () => false)) await sync();
+    else console.log(`There is no Claude Code usage in ${directory} yet. It uploads once you use Claude Code.`);
+    await forgetAutomaticSync();
+  });
+  await attempt(async () => {
+    if (!(await areOwnHooksBlocked())) return turnOnAutomaticSync();
+    if (!isScheduleSupported()) {
+      throw new Error(`Your Claude Code settings block hooks, so nothing syncs by itself. Run ${gumball("sync")} from time to time.`);
+    }
+    console.log("Your Claude Code settings block hooks, so this machine syncs every hour instead.");
+    await turnOnSchedule();
+  });
+
+  if (problems.length > 0) {
+    throw new Error(
+      `\nThis machine is linked, but setup is not finished:\n${problems.map((problem) => `  - ${problem}`).join("\n")}\n` +
+        `Once that is solved, run ${gumball("setup")} again.`,
+    );
+  }
+  console.log(`\nSetup is finished.\n  Account:  ${accountEmail}\n  Usage:    ${serverUrl}\n  Check it: ${gumball("status")}`);
 }
 
 async function dryRun(options: Options) {
@@ -154,7 +217,7 @@ async function sync() {
   const login = await requireLogin();
   const { buckets, uploaded, pending } = await collect(login);
   let acceptedCount = 0;
-  let rejectedCount = 0;
+  const reasons: string[] = [];
   for (const upload of createUploads(pending, packageJson.version)) {
     const result = await sendUsage(login.serverUrl, login.deviceToken, upload);
     const rejected = new Set(result.rejected.map(({ index }) => index));
@@ -162,12 +225,10 @@ async function sync() {
     // Saved after every request, so an interrupted sync continues where it stopped.
     await saveUploaded(login.deviceId, pruneUploaded(uploaded, buckets));
     acceptedCount += result.accepted;
-    rejectedCount += rejected.size;
+    reasons.push(...result.rejected.map(({ reason }) => reason));
   }
   console.log(pending.length === 0 ? "Already up to date." : `Uploaded ${acceptedCount} hourly totals.`);
-  if (rejectedCount > 0) {
-    console.error(`Warning: ${rejectedCount} had an impossible date. Check this machine's clock.`);
-  }
+  for (const line of describeRejections(reasons)) console.error(`Warning: ${line}`);
 }
 
 async function status() {
@@ -184,7 +245,7 @@ async function status() {
 
 async function describeAutomaticSync(): Promise<string> {
   const ways = [...((await isHookInstalled()) ? ["hook"] : []), ...((await isScheduleInstalled()) ? ["hourly"] : [])];
-  if (ways.length === 0) return "off. Turn it on with: gumball install-hook";
+  if (ways.length === 0) return `off. Turn it on with: ${gumball("setup")}`;
   const on = `on (${ways.join(" and ")})`;
   const last = await loadAutomaticSync();
   if (!last?.finishedAt) return `${on}, has not finished a sync yet`;
@@ -201,11 +262,11 @@ async function automaticSync() {
 
 async function turnOnAutomaticSync() {
   await requireLogin();
-  const { path, isBlocked } = await installHook(script);
+  const { path, isBlocked } = await installHook(await installProgram(script, packageJson.version));
   console.log(`Automatic sync is on. Added a hook to ${path}`);
   console.log("It runs in the background when Claude Code finishes an answer, at most every 5 minutes, and when a session ends.");
   if (isBlocked) {
-    console.error("Warning: your Claude Code settings block hooks like this one, so it will not run. Use gumball install-schedule instead.");
+    console.error(`Warning: your Claude Code settings block hooks like this one, so it will not run. Use ${gumball("install-schedule")} instead.`);
   }
 }
 
@@ -216,7 +277,8 @@ async function turnOffAutomaticSync() {
 
 async function turnOnSchedule() {
   await requireLogin();
-  const { path } = await installSchedule([await findStableNode(), script, "sync", "--automatic"]);
+  const program = await installProgram(script, packageJson.version);
+  const { path } = await installSchedule([await findStableNode(), program, "sync", "--automatic"]);
   console.log(`Hourly sync is on. Added ${path}`);
 }
 
@@ -241,9 +303,17 @@ async function logout() {
 
 async function run() {
   if (process.argv[2] === HOOK_COMMAND) return runHook(process.argv[3], script);
+  await recognizeCommand(script);
   const { positionals, values } = parseCommand();
-  if (values.help) return console.log(USAGE);
+  if (values.help) return console.log(describeUsage());
   const command = positionals.length === 1 ? positionals[0] : undefined;
+  // Background runs come from the copy itself, or must not change what is installed.
+  if (!values.automatic) {
+    await updateProgram(script, packageJson.version).catch((error: Error) =>
+      console.error(`Warning: automatic sync still uses an older version: ${error.message}`),
+    );
+  }
+  if (command === "setup") return setup(values);
   if (command === "login") return login(values);
   if (command === "sync") return values["dry-run"] ? dryRun(values) : values.automatic ? automaticSync() : sync();
   if (command === "install-hook") return turnOnAutomaticSync();
@@ -252,7 +322,7 @@ async function run() {
   if (command === "uninstall-schedule") return turnOffSchedule();
   if (command === "status") return status();
   if (command === "logout") return logout();
-  throw new Error(USAGE);
+  throw new Error(describeUsage());
 }
 
 run().catch((error: Error) => {

@@ -1,8 +1,9 @@
 import type { Me } from "@gumball/shared";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, Empty, ErrorMessage, Loading, Section, Table, Tag } from "./components.js";
+import { Button, ErrorMessage, Loading, Section, Table, Tag } from "./components.js";
 import { useFeedback } from "./feedback.js";
+import { InviteCodeForm } from "./InvitePage.js";
 import { Layout } from "./Layout.js";
 import { ROLE_NAMES } from "./People.js";
 import { describeError, useChange, useMe, useSession } from "./queries.js";
@@ -18,13 +19,8 @@ function MyGroups({ orgs }: { orgs: Me["orgs"] }) {
     setLeaving(name);
     change.mutate({ method: "DELETE", path: `/orgs/${id}/members/${userId}` });
   };
-  if (orgs.length === 0) {
-    return (
-      <Empty title="You are not in a group yet">
-        <p>Open an invite link from someone in a group to join it.</p>
-      </Empty>
-    );
-  }
+  // The section for joining says so instead.
+  if (orgs.length === 0) return null;
   return (
     <>
       <Table
@@ -81,6 +77,12 @@ export function GroupsPage() {
         {me.isError && <ErrorMessage>Your groups could not be loaded. Reload to try again.</ErrorMessage>}
         {me.data && <MyGroups orgs={me.data.orgs} />}
       </section>
+      <Section title="Join with a code">
+        {me.data?.orgs.length === 0 && (
+          <p className="prose">You are not in a group yet. Ask someone who manages one for its invite code or link.</p>
+        )}
+        <InviteCodeForm />
+      </Section>
       {me.data && <JoinableGroups orgs={me.data.joinableOrgs} />}
     </Layout>
   );

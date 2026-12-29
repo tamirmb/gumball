@@ -113,3 +113,14 @@ test("password sign-in is off unless the development script enables it", async (
   expect((await send("POST", "/api/auth/sign-up/email", body)).ok).toBe(false);
   expect(database.select().from(user).all()).toHaveLength(0);
 });
+
+test("outdated collectors are told so, even when the rest of their upload looks different", async () => {
+  const { deviceToken } = await linkDevice(await signIn("sam"));
+  const headers = { Authorization: `Bearer ${deviceToken}` };
+  for (const old of [{ schemaVersion: 0, collectorVersion: "0.1.0", rows: [] }, { schemaVersion: 1, collectorVersion: "0.0.9", buckets: [bucket] }]) {
+    const response = await send("POST", "/api/v1/usage", old, headers);
+    expect(response.status).toBe(426);
+    expect(await response.json()).toEqual({ error: "collector_outdated" });
+  }
+  expect(stored()).toHaveLength(0);
+});

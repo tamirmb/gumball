@@ -23,7 +23,7 @@ export function People({ org }: { org: OrgDetails }) {
   const remove = async (person: OrgMember) => {
     const isConfirmed = await ask({
       title: `Remove ${person.name}?`,
-      body: `They lose access to ${org.name}.`,
+      body: `They lose access to ${org.name}, and its invite code is replaced so they cannot use it to come back.`,
       action: "Remove",
       isDanger: true,
     });

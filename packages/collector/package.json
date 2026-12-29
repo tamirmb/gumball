@@ -1,7 +1,14 @@
 {
-  "name": "@gumball/collector",
+  "name": "gumballs",
   "version": "0.1.0",
-  "private": true,
+  "description": "Uploads your Claude Code token counts to a Gumball leaderboard",
+  "homepage": "https://gumball.sh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tamirmb/gumball.git",
+    "directory": "packages/collector"
+  },
   "type": "module",
   "bin": {
     "gumball": "./dist/cli.js"
@@ -14,6 +21,7 @@
   },
   "scripts": {
     "build": "esbuild src/cli.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/cli.js --log-level=warning",
+    "prepack": "pnpm run build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

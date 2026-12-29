@@ -50,6 +50,20 @@
       "when": 1798498599035,
       "tag": "0006_remove_subgroups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798581554644,
+      "tag": "0007_invite_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798582079517,
+      "tag": "0008_public_leaderboard",
+      "breakpoints": true
     }
   ]
 }

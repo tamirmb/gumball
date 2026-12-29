@@ -1,0 +1,78 @@
+/* The home page and the other pages anyone can open. Load after brutal.css. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ---------- hero: the headline and setup, on a full-width scene of dots ---------- */
+.app-in > .topbar + main:has(> .hero) { margin-top: 0; }
+/* The bar becomes part of the scene. */
+.app-in > .topbar:has(+ main > .hero) { --ink: var(--on-banner); --paper: var(--banner); --panel: var(--banner); --edge: var(--on-banner); --link: var(--on-banner); --turned-ink: var(--on-banner); border-bottom: 2px solid #93a5d9; background: var(--banner); color: var(--on-banner); }
+/* On very wide screens the scene is taller than the section, and only sky is cut off. */
+.hero { --line: #93a5d9; position: relative; overflow: clip; isolation: isolate; margin-inline: calc(50% - 50cqi); padding: clamp(28px, 5cqi, 64px) calc(50cqi - 50%) 270px; border-bottom: var(--rule); background: var(--banner); color: var(--on-banner); }
+.hero h1 { font-size: clamp(3.1rem, 7.6cqi, 6rem); line-height: .92; letter-spacing: -.06em; }
+.hero > p { max-width: 46ch; margin: 24px 0 36px; font-size: 1.1875rem; font-weight: 500; line-height: 1.5; }
+.scene { position: absolute; z-index: -1; inset: auto 0 0; width: 100%; height: max(560px, 35cqi); overflow: visible; fill: none; stroke-width: 7.4; stroke-linecap: round; }
+.scene .sky { stroke: #93a5d9; stroke-width: 2.4; opacity: .28; }
+.scene .hill { stroke: #3b539b; }
+.scene .token { stroke: #f4dfac; }
+.scene .imprint { stroke: #94702c; }
+.scene .skyline { stroke: #f7f6f1; }
+/* Follows the mouse. */
+.scene .light { stroke: #93a5d9; opacity: 0; transition: opacity .25s; }
+.scene.is-lit .light { opacity: 1; }
+.scene .light :nth-child(1) { stroke-width: 6; opacity: .8; }
+.scene .light :nth-child(2) { stroke-width: 4.6; opacity: .55; }
+.scene .light :nth-child(3) { stroke-width: 3.4; opacity: .4; }
+.scene .lit-hill { stroke: #6a84d4; }
+.scene .lit-bar { stroke: #f4dfac; }
+
+/* The tabs sit on the box, and the open one runs into it. */
+.setup-picker { --line: #93a5d9; max-width: 40rem; }
+.setup-picker .seg { display: flex; padding: 0; filter: none; }
+.setup-picker .seg button { min-height: 48px; margin: 0; padding: 0 var(--s4); border: 2px solid transparent; border-bottom: 0; background: none; color: inherit; font-size: 15px; }
+.setup-picker .seg button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.setup-picker .seg button[aria-pressed="true"] { position: relative; z-index: 1; margin-bottom: -2px; padding-bottom: 2px; border-color: var(--line); background: #0c1836; color: #f7f6f1; text-decoration: none; }
+.setup-picker .term { display: flex; align-items: stretch; border: 2px solid var(--line); background: #0c1836; box-shadow: none; }
+.setup-picker .term pre { flex: 1; min-width: 0; padding: var(--s4); font-size: 15px; }
+.setup-picker .term .btn { position: static; min-height: 56px; margin: 0; padding: 0 var(--s4); border: 0; border-left: 2px solid var(--line); }
+.setup-picker > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s5); margin-top: var(--s3); }
+.setup-picker a { color: inherit; }
+
+/* ---------- parts ---------- */
+.part { padding-top: clamp(72px, 9cqi, 120px); scroll-margin-top: -32px; }
+.part > header { display: grid; gap: 14px; margin-bottom: 28px; }
+.part > header h2 { max-width: 24ch; text-wrap: balance; font-size: clamp(2.2rem, 5cqi, 3.6rem); line-height: .98; letter-spacing: -.05em; }
+.part > header p { max-width: 62ch; font-size: 1.125rem; }
+.part .stack-2 > figure + * { margin-top: 32px; }
+.group-demo { display: grid; gap: 40px; }
+.sent li { display: flex; align-items: center; gap: var(--s3); padding: 14px 0; font-size: clamp(1.0625rem, 2cqi, 1.3125rem); font-weight: 600; }
+.sent h3 { font-size: clamp(1.375rem, 2.6cqi, 1.75rem); }
+.sent li + li { border-top: 2px solid var(--edge); }
+.sent .is-hidden { background-image: var(--hatch); }
+.sent .is-hidden :is(h3, li) { width: fit-content; padding-inline: 8px; background: var(--panel); }
+.sent .is-hidden ul { padding-block: 10px; }
+.sent .is-hidden li { padding-block: 4px; }
+.sent .is-hidden li + li { margin-top: 22px; border-top: 0; }
+.sent-check { margin-top: var(--s5); }
+.sent-check code { white-space: nowrap; }
+
+/* ---------- long text ---------- */
+.legal { max-width: 44rem; }
+.legal > * + * { margin-top: var(--s4); }
+.legal > h2 { margin-top: 44px; }
+.legal > h3 { margin-top: var(--s5); }
+.legal > h3 + p { margin-top: 6px; }
+.legal li { padding-left: var(--s5); position: relative; }
+.legal li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.legal li + li { margin-top: var(--s3); }
+.legal mark { padding: 0 4px; background: var(--warn); color: inherit; font-weight: 600; }
+
+.site-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); margin-top: clamp(72px, 9cqi, 120px); padding-top: var(--s5); border-top: var(--rule); }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+
+@container (max-width: 44rem) {
+  .hero { padding-bottom: 260px; }
+  .scene { height: 300px; }
+  .setup-picker .seg button { padding-inline: var(--s3); font-size: 14px; }
+  .setup-picker .term { flex-direction: column; }
+  .setup-picker .term .btn { min-height: 48px; border: 0; border-top: 2px solid var(--line); }
+}
