@@ -88,7 +88,7 @@ Group leaderboards for coding agent usage. The first customer is an internal com
   - a setting for whether members see the leaderboard at all (owners and admins always do)
   - a setting to show members "Anonymous" instead of names on the leaderboard (owners, admins and the person themselves still see names)
 - **Admin reporting:** CSV export.
-- **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates and future timestamps.
+- **Data trust:** every record carries a source label (self-reported log). Anomaly flags catch impossible rates. Future timestamps and totals far beyond any doubt are refused.
 - **Account controls:** data export, and deletion of devices, accounts and data.
 
 ## Minimal personal view (MVP)
