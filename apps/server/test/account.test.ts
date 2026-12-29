@@ -15,7 +15,7 @@ const bucket = {
 const upload = (token: string, sessionId = "session-a") =>
   send(
     "POST", "/api/v1/usage",
-    { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion: 1, buckets: [{ ...bucket, sessionId }] },
+    { schemaVersion: 1, collectorVersion: "0.0.1", parserVersion: 1, buckets: [{ ...bucket, sessionId }] },
     { Authorization: `Bearer ${token}` },
   );
 

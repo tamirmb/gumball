@@ -89,7 +89,7 @@ Failed uploads stay pending and are retried on the next run. A sync failure must
 ```json
 {
   "schemaVersion": 1,
-  "collectorVersion": "0.1.0",
+  "collectorVersion": "0.0.1",
   "parserVersion": 1,
   "buckets": [{
     "hour": "2026-12-28T15:00:00Z",

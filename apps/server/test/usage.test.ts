@@ -14,7 +14,7 @@ function upload(token: string, buckets: unknown[], parserVersion = 1) {
   return send(
     "POST",
     "/api/v1/usage",
-    { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion, buckets },
+    { schemaVersion: 1, collectorVersion: "0.0.1", parserVersion, buckets },
     { Authorization: `Bearer ${token}` },
   );
 }
@@ -117,7 +117,7 @@ test("password sign-in is off unless the development script enables it", async (
 test("outdated collectors are told so, even when the rest of their upload looks different", async () => {
   const { deviceToken } = await linkDevice(await signIn("sam"));
   const headers = { Authorization: `Bearer ${deviceToken}` };
-  for (const old of [{ schemaVersion: 0, collectorVersion: "0.1.0", rows: [] }, { schemaVersion: 1, collectorVersion: "0.0.9", buckets: [bucket] }]) {
+  for (const old of [{ schemaVersion: 0, collectorVersion: "0.0.1", rows: [] }, { schemaVersion: 1, collectorVersion: "0.0.0", buckets: [bucket] }]) {
     const response = await send("POST", "/api/v1/usage", old, headers);
     expect(response.status).toBe(426);
     expect(await response.json()).toEqual({ error: "collector_outdated" });

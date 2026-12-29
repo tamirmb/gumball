@@ -158,7 +158,7 @@ test.runIf(["darwin", "linux"].includes(process.platform))("setup uses the hourl
 test("only a newer version replaces the copy, unless setup runs again", async () => {
   await setup(place());
   const installed = () => JSON.parse(readFileSync(config("program.json"), "utf8")).version;
-  await run(place("old/_npx/1", "0.0.1"), "status");
+  await run(place("old/_npx/1", "0.0.0"), "status");
   expect(installed()).toBe(packageJson.version);
   await run(place("new/_npx/1", "99.0.0"), "status");
   expect(installed()).toBe("99.0.0");

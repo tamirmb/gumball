@@ -4,7 +4,7 @@ import { compareVersions, UPLOAD_SCHEMA_VERSION } from "@gumball/shared";
 import * as z from "zod";
 
 /** Raise this when older collectors send numbers that can no longer be trusted. */
-const OLDEST_COLLECTOR_VERSION = "0.1.0";
+const OLDEST_COLLECTOR_VERSION = "0.0.1";
 
 /** Reads only the versions, because the rest of an old upload may look different. */
 const versions = z.object({ schemaVersion: z.int(), collectorVersion: z.string() });

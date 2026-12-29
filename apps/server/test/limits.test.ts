@@ -13,7 +13,7 @@ const bucket: UsageBucket = {
 const upload = (buckets: UsageBucket[], token: string) =>
   send(
     "POST", "/api/v1/usage",
-    { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion: 1, buckets },
+    { schemaVersion: 1, collectorVersion: "0.0.1", parserVersion: 1, buckets },
     { Authorization: `Bearer ${token}` },
   );
 const from = (address: string) => ({ "X-Forwarded-For": address });
@@ -136,7 +136,7 @@ test("a full account can still update what it has", async () => {
   await linkDevice(cookie);
   const device = database.select().from(devices).get()!;
   const store = (buckets: UsageBucket[]) =>
-    storeUsage(database, device, { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion: 1, buckets }, 2);
+    storeUsage(database, device, { schemaVersion: 1, collectorVersion: "0.0.1", parserVersion: 1, buckets }, 2);
   const [first, second, third] = ["a", "b", "c"].map((sessionId) => ({ ...bucket, sessionId })) as [UsageBucket, UsageBucket, UsageBucket];
   expect(store([first, second, third]).rejected).toEqual([{ index: 2, reason: "account_full" }]);
   expect(store([third, { ...first, outputTokens: 99 }]).rejected).toEqual([{ index: 0, reason: "account_full" }]);
