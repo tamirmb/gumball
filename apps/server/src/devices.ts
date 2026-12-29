@@ -1,11 +1,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { DeviceSummary } from "@gumball/shared";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, notExists } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
 import { deviceCode, deviceShares, devices, orgMembers, pendingDeviceShares, usageBuckets, user } from "./db/schema.js";
-import { notFound } from "./errors.js";
+import { notFound, RequestError } from "./errors.js";
 
 const TOKEN_PREFIX = "tcd_";
+/** Containers and remote machines each need their own, but nobody has this many. */
+const MOST_DEVICES = 100;
 const SHARED_HISTORY_IN_MILLISECONDS = 30 * 86_400_000;
 
 export interface ShareChoice {
@@ -22,6 +24,14 @@ function sharedSince(includeHistory: boolean): Date {
   return new Date(Date.now() - (includeHistory ? SHARED_HISTORY_IN_MILLISECONDS : 0));
 }
 
+/** Counts the devices this person can see, which includes unlinked ones that still have usage. */
+export function requireRoomForDevice(database: AppDatabase, userId: string): void {
+  const stored = database.select({ value: count() }).from(devices).where(eq(devices.userId, userId)).get()!.value;
+  if (stored >= MOST_DEVICES && listDevices(database, userId).length >= MOST_DEVICES) {
+    throw new RequestError(409, "too_many_devices");
+  }
+}
+
 /** Creates a device and returns its token, which is never stored or shown again. */
 export function createDevice(
   database: AppDatabase,
@@ -29,9 +39,16 @@ export function createDevice(
   name: string,
   shares: { orgId: string; sharedSince: Date }[],
 ) {
+  requireRoomForDevice(database, userId);
   const token = TOKEN_PREFIX + randomBytes(32).toString("base64url");
   const id = randomUUID();
   database.transaction((transaction) => {
+    // Unlinked devices without usage show up nowhere, and logging in repeatedly would pile them up.
+    const usage = transaction.select().from(usageBuckets).where(eq(usageBuckets.deviceId, devices.id));
+    transaction
+      .delete(devices)
+      .where(and(eq(devices.userId, userId), isNotNull(devices.revokedAt), notExists(usage)))
+      .run();
     transaction
       .insert(devices)
       .values({ id, userId, name, tokenHash: hashToken(token), createdAt: new Date() })

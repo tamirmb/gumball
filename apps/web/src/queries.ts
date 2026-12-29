@@ -64,6 +64,8 @@ export function useChange<Result = void>(leavePage?: () => Promise<void>) {
 }
 
 const MESSAGES: Record<string, string> = {
+  rate_limited: "Too many requests. Wait a few minutes, then try again.",
+  too_many_groups: "You own as many groups as one account can have. Delete one first.",
   forbidden: "You do not have permission to do that.",
   not_found: "That no longer exists, or you no longer have access to it.",
   address_taken: "Another group already uses that address.",

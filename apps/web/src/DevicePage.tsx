@@ -17,6 +17,12 @@ function describeError(error: Error): string {
   if (error instanceof RequestError && error.code === "expired_token") {
     return "This code has expired. Run gumball login again.";
   }
+  if (error instanceof RequestError && error.code === "too_many_devices") {
+    return "Your account has as many devices as it can hold. Delete one on the My usage page first.";
+  }
+  if (error instanceof RequestError && error.code === "rate_limited") {
+    return "Too many requests. Wait a few minutes, then try again.";
+  }
   if (error instanceof RequestError && error.status < 500) {
     return "This code is not valid, or was already used. Run gumball login again.";
   }
