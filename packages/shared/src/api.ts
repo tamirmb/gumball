@@ -1,5 +1,8 @@
 // Response bodies shared by the server, the site and the collector.
 
+/** Where the collector connects unless told otherwise. */
+export const DEFAULT_SERVER = "https://gumball.sh";
+
 export interface LinkedDevice {
   deviceId: string;
   deviceToken: string;

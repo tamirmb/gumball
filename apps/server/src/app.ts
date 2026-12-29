@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 import * as z from "zod";
 import { deleteAccount, exportAccount } from "./account.js";
 import { COLLECTOR_CLIENT_ID, type Auth } from "./auth.js";
+import { isCollectorOutdated } from "./collectorVersion.js";
 import type { AppDatabase } from "./db/database.js";
 import {
   createDevice,
@@ -159,7 +160,9 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
   });
 
   app.post("/api/v1/usage", requireDevice, async (context) => {
-    const upload = usageUploadSchema.safeParse(await context.req.json().catch(() => null));
+    const body: unknown = await context.req.json().catch(() => null);
+    if (isCollectorOutdated(body)) return context.json({ error: "collector_outdated" }, 426);
+    const upload = usageUploadSchema.safeParse(body);
     if (!upload.success) return context.json({ error: "invalid_request" }, 400);
     return context.json(storeUsage(database, context.get("linked").device, upload.data));
   });
