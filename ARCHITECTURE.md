@@ -236,7 +236,7 @@ One account can own 20 groups and hold 100 devices. Linking a new device removes
 Finer rules:
 
 - Deleting a group takes its invites and sharing with it, and needs its name typed out. Usage stays, because it belongs to the people.
-- Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down.
+- Org admins remove members. Only owners remove admins or other owners, and the last owner cannot leave or step down. Removing someone also ends the invite code. Leaving does not.
 - Only owners and admins see the overview, the member list, emails and who is sharing. The server leaves that data out for members, not just the site.
 - People may always leave the org.
 

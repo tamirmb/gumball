@@ -225,16 +225,23 @@ export function setOrgRole(database: AppDatabase, access: Access, userId: string
     .run();
 }
 
-/** Anyone may leave. Admins remove members, and only owners remove admins and owners. */
+/**
+ * Anyone may leave. Admins remove members, and only owners remove admins and owners.
+ * Removing someone also ends the invite code, which they could use to come back.
+ */
 export function removeOrgMember(database: AppDatabase, access: Access, userId: string): void {
   if (userId !== access.userId) access.requireOrgAdmin();
   const role = orgRoleOf(database, access.orgId, userId);
   if (userId !== access.userId && role !== "member") access.requireOwner();
   if (role === "owner") requireAnotherOwner(database, access.orgId);
-  database
-    .delete(orgMembers)
-    .where(and(eq(orgMembers.orgId, access.orgId), eq(orgMembers.userId, userId)))
-    .run();
+  database.transaction((transaction) => {
+    transaction
+      .delete(orgMembers)
+      .where(and(eq(orgMembers.orgId, access.orgId), eq(orgMembers.userId, userId)))
+      .run();
+    // A new one is made the next time a manager looks.
+    if (userId !== access.userId) transaction.delete(inviteCodes).where(eq(inviteCodes.orgId, access.orgId)).run();
+  });
 }
 
 // ---- Invites

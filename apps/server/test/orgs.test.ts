@@ -244,6 +244,15 @@ describe("joining", () => {
     expect((await accept("olga", fresh.code)).status).toBe(200);
   });
 
+  test("removing someone ends the code they could come back with, but leaving does not", async () => {
+    const { code } = await openInvite();
+    expect((await as("vic", "DELETE", `/orgs/${orgId}/members/${idOf("vic")}`)).status).toBe(204);
+    expect((await openInvite()).code).toBe(code);
+    expect((await as("sam", "DELETE", `/orgs/${orgId}/members/${idOf("sue")}`)).status).toBe(204);
+    expect((await accept("sue", code)).status).toBe(404);
+    expect((await openInvite()).code).not.toBe(code);
+  });
+
   test("simultaneous requests leave one active code", async () => {
     database.delete(inviteCodes).run();
     const opened = await Promise.all(["sam", "ada", "sam", "ada"].map(openInvite));
