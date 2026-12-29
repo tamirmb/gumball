@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { DeviceSummary } from "@tokencount/shared";
+import type { DeviceSummary } from "@gumball/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
 import { deviceCode, deviceShares, devices, orgMembers, pendingDeviceShares, usageBuckets, user } from "./db/schema.js";

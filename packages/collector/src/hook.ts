@@ -7,7 +7,7 @@ import { loadAutomaticSync, loadLogin, saveAutomaticSync } from "./storage.js";
 import { claudeDirectory } from "./transcripts.js";
 
 /** Also how our own hooks are recognized, so it must stay the same and be unique. */
-export const HOOK_COMMAND = "run-tokencount-hook";
+export const HOOK_COMMAND = "run-gumball-hook";
 /** Stop runs after every answer, SessionEnd when a session closes. */
 const EVENTS = ["Stop", "SessionEnd"] as const;
 const SHORTEST_PAUSE_IN_MILLISECONDS = 5 * 60_000;

@@ -1,6 +1,6 @@
 // Extras that could need a paid plan one day. Everyone has all of them for now.
 // To put one behind a paywall, decide here who has it. The API and site follow.
-import type { Features } from "@tokencount/shared";
+import type { Features } from "@gumball/shared";
 import { RequestError } from "./errors.js";
 import type { SignedInUser } from "./orgs.js";
 

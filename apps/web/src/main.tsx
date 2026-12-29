@@ -28,7 +28,7 @@ function RequireSession() {
   if (session.isPending) return null;
   if (session.isError) {
     return (
-      <CenteredPage title="Cannot reach tokencount">
+      <CenteredPage title="Cannot reach Gumball">
         <ErrorMessage>Check your connection and reload the page.</ErrorMessage>
       </CenteredPage>
     );

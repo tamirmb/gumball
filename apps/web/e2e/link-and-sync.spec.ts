@@ -10,7 +10,7 @@ const environment = {
   ...process.env,
   // Keeps an hourly sync that the person running this has installed out of the results.
   HOME: directory,
-  TOKENCOUNT_CONFIG_DIR: join(directory, "config"),
+  GUMBALL_CONFIG_DIR: join(directory, "config"),
   CLAUDE_CONFIG_DIR: join(directory, "claude"),
 };
 const run = async (...options: string[]) =>
@@ -80,7 +80,7 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await expect(page.getByRole("figure").getByRole("listitem")).toContainText("Opus 5.5Anthropic1.2K100.0%");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export image" }).click();
-  expect((await download).suggestedFilename()).toBe("tokencount-1-day.png");
+  expect((await download).suggestedFilename()).toBe("gumball-1-day.png");
   const image = readFileSync(await (await download).path());
   // A PNG states its width and height right after its signature.
   expect([image.toString("latin1", 1, 4), image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual(["PNG", 2400, 1490]);

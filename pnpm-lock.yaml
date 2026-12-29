@@ -13,7 +13,7 @@ importers:
       '@hono/node-server':
         specifier: 2.2.0
         version: 2.2.0(hono@5.0.6)
-      '@tokencount/shared':
+      '@gumball/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       better-auth:
@@ -65,7 +65,7 @@ importers:
       '@tanstack/react-router':
         specifier: 1.172.1
         version: 1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tokencount/shared':
+      '@gumball/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       react:
@@ -99,7 +99,7 @@ importers:
 
   packages/collector:
     devDependencies:
-      '@tokencount/shared':
+      '@gumball/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':

@@ -1,6 +1,6 @@
 // Points managers to usage that cannot be right. Numbers come from people's own
 // machines, so these are hints to ask about, and nothing is ever left out of totals.
-import { totalTokens, type UnusualHour } from "@tokencount/shared";
+import { totalTokens, type UnusualHour } from "@gumball/shared";
 
 /** About twice what the largest models accept and produce in one response. */
 const MOST_PROMPT_TOKENS_PER_RESPONSE = 2_000_000;

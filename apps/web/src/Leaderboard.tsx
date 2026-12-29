@@ -1,4 +1,4 @@
-import type { GroupUsage, PersonUsage } from "@tokencount/shared";
+import type { GroupUsage, PersonUsage } from "@gumball/shared";
 import { Token } from "./artwork.js";
 import { Bar } from "./charts.js";
 import { Empty, Table, Tag } from "./components.js";

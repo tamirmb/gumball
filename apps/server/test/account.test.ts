@@ -1,5 +1,5 @@
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
-import type { DeviceSummary } from "@tokencount/shared";
+import type { DeviceSummary } from "@gumball/shared";
 import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { cleanUp } from "../src/cleanUp.js";

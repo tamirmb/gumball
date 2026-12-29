@@ -1,4 +1,4 @@
-import type { GroupOverview } from "@tokencount/shared";
+import type { GroupOverview } from "@gumball/shared";
 import { BarList, KindStrip, TrendChart } from "./charts.js";
 import { Note, Tile } from "./components.js";
 import { formatApp, formatCount, formatKnownCost, formatModel, formatTokens, formatUsage, valueOf } from "./format.js";

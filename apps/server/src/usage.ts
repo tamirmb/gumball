@@ -1,4 +1,4 @@
-import type { HourlyUsage, UploadResult, UsageUpload } from "@tokencount/shared";
+import type { HourlyUsage, UploadResult, UsageUpload } from "@gumball/shared";
 import { and, eq, gte, sql, sum } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { AppDatabase } from "./db/database.js";

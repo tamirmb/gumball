@@ -1,5 +1,5 @@
 {
-  "name": "@tokencount/web",
+  "name": "@gumball/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
     "@fontsource/dm-mono": "6.0.0",
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.172.1",
-    "@tokencount/shared": "workspace:*",
+    "@gumball/shared": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

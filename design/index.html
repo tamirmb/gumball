@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tokencount design system</title>
-<meta name="claude:search" content="A neobrutalist design system and clickable sample app for tokencount, a website with group leaderboards for coding agent usage. Try every screen as an owner or a member, at desktop or phone width, then read the colors, type, components, charts and writing rules. Heavy black rules, hard shadows, one monospace typeface, bright blue and pixel art. Also called a style guide, UI kit or component library.">
+<title>Gumball design system</title>
+<meta name="claude:search" content="A neobrutalist design system and clickable sample app for Gumball, a website with group leaderboards for coding agent usage. Try every screen as an owner or a member, at desktop or phone width, then read the colors, type, components, charts and writing rules. Heavy black rules, hard shadows, one monospace typeface, bright blue and pixel art. Also called a style guide, UI kit or component library.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap">
@@ -74,13 +74,13 @@ body { overflow-x: clip; }
 </head>
 <body>
 <header class="topbar page-head wrap">
-  <a class="brand" href="#top" id="top"><span data-token="t" data-size="30"></span>tokencount</a>
+  <a class="brand" href="#top" id="top">gumball</a>
   <nav aria-label="Page"><a href="#sample-app">Sample app</a><a href="#foundations">Foundations</a><a href="#components">Components</a><a href="#data">Data</a><a href="#writing">Writing</a></nav>
   <button type="button" class="btn sm" id="theme">Light / dark</button>
 </header>
 
 <div class="hero"><div class="wrap">
-  <div class="copy"><h1>Token&shy;count design system</h1><p>Heavy rules, hard shadows, one typeface and one blue. Every screen of the app, and every part they are built from.</p><a class="btn" href="#sample-app">Try the sample app</a></div>
+  <div class="copy"><h1>Gumball design system</h1><p>Heavy rules, hard shadows, one typeface and one blue. Every screen of the app, and every part they are built from.</p><a class="btn" href="#sample-app">Try the sample app</a></div>
   <div id="hero-art"></div>
 </div></div>
 
@@ -133,8 +133,8 @@ body { overflow-x: clip; }
       <div style="border:var(--rule);background-image:var(--hatch)"><span style="background:var(--panel);padding:2px 6px;display:inline-block"><b>Hatch</b><small class="muted">A value exists, but you may not see it.</small></span></div>
     </div></article>
 
-  <article class="spec" id="pixels"><h3>Tokens and icons</h3><p>The token is the logo, the medal for the first three places, and the picture on empty pages. Show it at 24, 36 or 48 pixels so its edges stay sharp.</p>
-    <div class="row" style="gap:24px"><span data-token="t" data-size="48"></span><span data-token="1" data-size="48"></span><span data-token="2" data-medal="2" data-size="48"></span><span data-token="3" data-medal="3" data-size="48"></span><span class="brand" style="font-size:1.6rem"><span data-token="t" data-size="36"></span>tokencount</span></div>
+  <article class="spec" id="pixels"><h3>Tokens and icons</h3><p>The first three places get a token. Show it at 24, 36 or 48 pixels so its edges stay sharp.</p>
+    <div class="row" style="gap:24px"><span data-token="1" data-size="48"></span><span data-token="2" data-medal="2" data-size="48"></span><span data-token="3" data-medal="3" data-size="48"></span></div>
     <h4>Icons</h4><ul id="icons"></ul></article>
 </section>
 
@@ -170,9 +170,9 @@ body { overflow-x: clip; }
   <article class="spec" id="messages"><h3>Messages</h3><p>A message sits next to what caused it, and says what to do next.</p>
     <div class="stack-2"><p class="note"><span data-icon="hidden"></span><span>You are not sharing any usage with Acme yet. <a href="#messages">Choose which devices to share</a></span></p>
     <p class="note bad"><span data-icon="warning"></span><span>Every group with other people in it needs an owner. Make someone else an owner first.</span></p>
-    <p class="note warn"><span data-icon="clock"></span><span>ThinkPad has not synced for 9 days. Run <code>tokencount status</code> on it.</span></p>
+    <p class="note warn"><span data-icon="clock"></span><span>ThinkPad has not synced for 9 days. Run <code>gumball status</code> on it.</span></p>
     <p class="note ok"><span data-icon="check"></span><span>Device linked. You can return to your terminal.</span></p>
-    <div class="pair"><div class="empty"><span data-token="t" data-medal="2" data-size="36"></span><h3>No shared usage in this period</h3><p>Try a longer period, or clear the filters.</p></div>
+    <div class="pair"><div class="empty"><h3>No shared usage in this period</h3><p>Try a longer period, or clear the filters.</p></div>
     <div class="panel stack-2" aria-hidden="true"><b>Loading usage</b><span class="skeleton" style="width:60%"></span><span class="skeleton"></span><span class="skeleton" style="width:80%"></span></div></div>
     <p class="small muted">When only the period or a filter changes, keep the old numbers on screen at half strength until the new ones arrive.</p></div></article>
 
@@ -204,7 +204,7 @@ body { overflow-x: clip; }
 </section>
 </div></div>
 </main>
-<footer class="page-foot wrap">The look is modeled on <a href="https://flaviocopes.com/">flaviocopes.com</a>. The token, icons and machine were drawn for tokencount.</footer>
+<footer class="page-foot wrap">The look is modeled on <a href="https://flaviocopes.com/">flaviocopes.com</a>. The tokens, icons and machine were drawn for Gumball.</footer>
 <dialog id="ask" aria-labelledby="ask-title"></dialog>
 <div class="toasts" id="toasts" role="status"></div>
 <script src="page.js"></script>

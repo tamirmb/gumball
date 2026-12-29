@@ -1,6 +1,6 @@
 // What a group page is showing. It lives in the address, so a view can be linked
 // to and stays the same when moving between groups.
-import { PERIODS, type Period } from "@tokencount/shared";
+import { PERIODS, type Period } from "@gumball/shared";
 
 const TABS = ["leaderboard", "overview", "people", "settings"] as const;
 const METRICS = ["cost", "tokens"] as const;

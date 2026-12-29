@@ -1,5 +1,5 @@
 // Charts made of counted dots. The value is always printed too, so no chart relies on its shape alone.
-import type { GroupOverview, UsageTotals } from "@tokencount/shared";
+import type { GroupOverview, UsageTotals } from "@gumball/shared";
 import { useState, type ReactNode } from "react";
 import { Table } from "./components.js";
 import { formatCount, formatShare, formatTick, formatTokens, formatUsage, valueOf } from "./format.js";

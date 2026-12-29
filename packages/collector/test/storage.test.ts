@@ -1,4 +1,4 @@
-import type { UsageBucket } from "@tokencount/shared";
+import type { UsageBucket } from "@gumball/shared";
 import { expect, test } from "vitest";
 import { createUploads } from "../src/buckets.js";
 import { normalizeServerUrl } from "../src/server.js";

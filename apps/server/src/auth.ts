@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { user } from "./db/auth-schema.js";
 
-export const COLLECTOR_CLIENT_ID = "tokencount-collector";
+export const COLLECTOR_CLIENT_ID = "gumball-collector";
 
 export interface AuthConfig {
   baseUrl: string;

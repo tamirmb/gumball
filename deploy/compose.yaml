@@ -1,5 +1,5 @@
 # Everything that runs on the VPS. Settings come from the .env file next to this one.
-name: tokencount
+name: gumball
 
 x-defaults: &defaults
   restart: unless-stopped
@@ -28,11 +28,11 @@ services:
     <<: *litestream
     depends_on:
       prepare: { condition: service_completed_successfully }
-    command: restore -if-db-not-exists -if-replica-exists /data/tokencount.db
+    command: restore -if-db-not-exists -if-replica-exists /data/gumball.db
 
   # Creates the volume from the app's image, which gives it the right owner.
   prepare:
-    image: ${IMAGE:-tokencount}
+    image: ${IMAGE:-gumball}
     command: "true"
     volumes:
       - data:/data
@@ -40,7 +40,7 @@ services:
   # Exactly one copy may run at a time, because SQLite is a file on this machine.
   app:
     <<: *defaults
-    image: ${IMAGE:-tokencount}
+    image: ${IMAGE:-gumball}
     build: ..
     init: true
     depends_on:

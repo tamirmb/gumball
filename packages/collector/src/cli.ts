@@ -33,7 +33,9 @@ import {
 import { formatSummary } from "./summary.js";
 import { defaultTranscriptDirectory, scanTranscripts } from "./transcripts.js";
 
-const USAGE = `Usage: tokencount <command>
+const USAGE = `Gumball: group leaderboards for Claude Code usage
+
+Usage: gumball <command>
 
   login --server <url>   Link this machine to your account
     --name <name>        Name for this machine (default: its hostname)
@@ -88,7 +90,7 @@ function openBrowser(url: string): void {
 
 async function requireLogin() {
   const login = await loadLogin();
-  if (!login) throw new Error("This machine is not linked yet. Run: tokencount login --server <url>");
+  if (!login) throw new Error("This machine is not linked yet. Run: gumball login --server <url>");
   return login;
 }
 
@@ -108,10 +110,10 @@ async function collect(login: Login | undefined) {
 }
 
 async function login(options: Options) {
-  if (!options.server) throw new Error("Missing the server address. Use: tokencount login --server <url>");
+  if (!options.server) throw new Error("Missing the server address. Use: gumball login --server <url>");
   const existing = await loadLogin();
   if (existing) {
-    throw new Error(`Already linked to ${existing.accountEmail}. Run tokencount logout first.`);
+    throw new Error(`Already linked to ${existing.accountEmail}. Run gumball logout first.`);
   }
   const serverUrl = normalizeServerUrl(options.server);
   const code = await requestDeviceCode(serverUrl);
@@ -127,7 +129,7 @@ async function login(options: Options) {
   if (uploadSince > 0) {
     console.log("This machine was linked to a different account before, so its earlier usage will not be uploaded.");
   }
-  console.log("Run tokencount sync to upload your usage, and tokencount install-hook to keep it up to date automatically.");
+  console.log("Next, run gumball sync to upload your usage, then gumball install-hook to keep it up to date.");
 }
 
 async function dryRun(options: Options) {
@@ -182,7 +184,7 @@ async function status() {
 
 async function describeAutomaticSync(): Promise<string> {
   const ways = [...((await isHookInstalled()) ? ["hook"] : []), ...((await isScheduleInstalled()) ? ["hourly"] : [])];
-  if (ways.length === 0) return "off. Turn it on with: tokencount install-hook";
+  if (ways.length === 0) return "off. Turn it on with: gumball install-hook";
   const on = `on (${ways.join(" and ")})`;
   const last = await loadAutomaticSync();
   if (!last?.finishedAt) return `${on}, has not finished a sync yet`;
@@ -203,7 +205,7 @@ async function turnOnAutomaticSync() {
   console.log(`Automatic sync is on. Added a hook to ${path}`);
   console.log("It runs in the background when Claude Code finishes an answer, at most every 5 minutes, and when a session ends.");
   if (isBlocked) {
-    console.error("Warning: your Claude Code settings block hooks like this one, so it will not run. Use tokencount install-schedule instead.");
+    console.error("Warning: your Claude Code settings block hooks like this one, so it will not run. Use gumball install-schedule instead.");
   }
 }
 

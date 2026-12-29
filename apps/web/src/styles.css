@@ -1,10 +1,11 @@
-/* The look comes from the design system in /design. Open design/brutal.html to see every part of it. */
+/* The look comes from the design system in /design. Open design/gumball.html to see every part of it. */
 @import "@fontsource-variable/schibsted-grotesk/index.css";
 @import "@fontsource/dm-mono/400.css";
 @import "@fontsource/dm-mono/500.css";
 @import "../../../design/theme.css";
 @import "../../../design/navy.css";
 @import "../../../design/brutal.css";
+@import "../../../design/gumball.css";
 
 /* Only what differs between a full browser window and the framed sample app. */
 :root { --font: "Schibsted Grotesk Variable", "Helvetica Neue", Arial, sans-serif; }

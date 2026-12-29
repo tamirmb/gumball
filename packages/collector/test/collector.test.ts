@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { totalTokens } from "@tokencount/shared";
+import { totalTokens } from "@gumball/shared";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { createBuckets, createUploads } from "../src/buckets.js";
 import { formatSummary } from "../src/summary.js";
@@ -9,7 +9,7 @@ import { scanTranscripts } from "../src/transcripts.js";
 
 let directory: string;
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), "tokencount-collector-"));
+  directory = mkdtempSync(join(tmpdir(), "gumball-collector-"));
 });
 afterEach(() => rmSync(directory, { recursive: true }));
 

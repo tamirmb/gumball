@@ -19,7 +19,7 @@ function encode(value: unknown) {
 }
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), "tokencount-test-"));
+  directory = mkdtempSync(join(tmpdir(), "gumball-test-"));
   database = openDatabase(join(directory, "test.db"));
   app = createApp(
     database,

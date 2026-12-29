@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { UsageBucket } from "@tokencount/shared";
+import type { UsageBucket } from "@gumball/shared";
 import { isLocalServer } from "./server.js";
 import { PARSER_VERSION } from "./transcripts.js";
 
@@ -24,12 +24,12 @@ export type PreviousLogin = Pick<Login, "serverUrl" | "accountEmail" | "uploadSi
 export type UploadedBuckets = Record<string, string>;
 
 function configDirectory(): string {
-  if (process.env.TOKENCOUNT_CONFIG_DIR) return process.env.TOKENCOUNT_CONFIG_DIR;
+  if (process.env.GUMBALL_CONFIG_DIR) return process.env.GUMBALL_CONFIG_DIR;
   const base =
     process.platform === "win32"
       ? process.env.APPDATA || join(homedir(), "AppData", "Roaming")
       : process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
-  return join(base, "tokencount");
+  return join(base, "gumball");
 }
 
 async function readJson<T>(name: string): Promise<T | undefined> {

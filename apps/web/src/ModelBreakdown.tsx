@@ -114,7 +114,7 @@ export function ModelBreakdown({ models, days, highlights }: {
   const exportImage = async () => {
     try {
       const image = await drawShareImage({ highlights, parts, outlines, total, period: formatPeriod(days) });
-      downloadFile(image, `tokencount-${days === 1 ? "1-day" : `${days}-days`}.png`);
+      downloadFile(image, `gumball-${days === 1 ? "1-day" : `${days}-days`}.png`);
     } catch {
       toast("The image could not be made. Try another browser.");
     }

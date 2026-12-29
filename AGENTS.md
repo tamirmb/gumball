@@ -1,4 +1,4 @@
-# Working on tokencount
+# Working on Gumball
 
 See `SPEC.md` for the product, `ARCHITECTURE.md` for the design and `README.md` for running it locally.
 
@@ -35,7 +35,7 @@ Commit often, in small steps:
 
 When the change is complete, in the worktree:
 
-1. Commit everything, then bring in the latest `main` with `git merge main` and resolve any conflicts. If both sides added a database migration, remove yours and generate it again with `pnpm --filter @tokencount/server db:generate`.
+1. Commit everything, then bring in the latest `main` with `git merge main` and resolve any conflicts. If both sides added a database migration, remove yours and generate it again with `pnpm --filter @gumball/server db:generate`.
 2. Run `pnpm typecheck`, `pnpm test` and `pnpm e2e`. All must pass.
 
 Then, in the main checkout, which must be on `main` with nothing staged:

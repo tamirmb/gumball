@@ -1,5 +1,5 @@
 // The single place that decides who may do what inside an org.
-import type { OrgRole } from "@tokencount/shared";
+import type { OrgRole } from "@gumball/shared";
 import { and, eq, or } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
 import { orgMembers, orgs } from "./db/schema.js";

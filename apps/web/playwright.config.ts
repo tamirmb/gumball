@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // Workers reload this file, so the directory is passed on through the environment.
-process.env.E2E_DIRECTORY ??= mkdtempSync(join(tmpdir(), "tokencount-e2e-"));
+process.env.E2E_DIRECTORY ??= mkdtempSync(join(tmpdir(), "gumball-e2e-"));
 const environment = {
   API_PORT: "3100",
   WEB_PORT: "3100",
@@ -19,7 +19,7 @@ export default defineConfig({
   timeout: 45_000,
   use: { baseURL: "http://localhost:3100", channel: "chrome", screenshot: "only-on-failure" },
   webServer: {
-    command: `pnpm exec vite build --outDir "${environment.SITE_DIRECTORY}" && pnpm --filter @tokencount/server dev`,
+    command: `pnpm exec vite build --outDir "${environment.SITE_DIRECTORY}" && pnpm --filter @gumball/server dev`,
     url: "http://127.0.0.1:3100/healthz",
     env: environment,
   },

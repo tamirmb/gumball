@@ -13,13 +13,13 @@ COPY packages packages
 COPY apps/web apps/web
 # The site takes its styles from here.
 COPY design design
-RUN pnpm --filter @tokencount/web build
+RUN pnpm --filter @gumball/web build
 # Served by the site itself, so people can install the collector without a package registry.
-RUN pnpm --filter @tokencount/collector build \
-  && pnpm --filter @tokencount/collector pack --out /app/apps/web/dist/collector.tgz
+RUN pnpm --filter @gumball/collector build \
+  && pnpm --filter @gumball/collector pack --out /app/apps/web/dist/collector.tgz
 
 FROM base
-RUN pnpm install --frozen-lockfile --prod --filter "@tokencount/server..."
+RUN pnpm install --frozen-lockfile --prod --filter "@gumball/server..."
 COPY packages/shared packages/shared
 COPY apps/server/src apps/server/src
 COPY apps/server/migrations apps/server/migrations
@@ -27,7 +27,7 @@ COPY --from=build /app/apps/web/dist /app/site
 # The volume takes its owner from this folder.
 RUN mkdir /data && chown node:node /data
 USER node
-ENV NODE_ENV=production PORT=3000 DATABASE_PATH=/data/tokencount.db SITE_DIRECTORY=/app/site
+ENV NODE_ENV=production PORT=3000 DATABASE_PATH=/data/gumball.db SITE_DIRECTORY=/app/site
 WORKDIR /app/apps/server
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=1s \

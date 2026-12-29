@@ -2,7 +2,6 @@ import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { request } from "./api.js";
-import { Token } from "./artwork.js";
 import { Button } from "./components.js";
 import { useSession } from "./queries.js";
 
@@ -16,7 +15,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="app">
       <div className="app-in">
         <header className="topbar">
-          <Link to="/" className="brand" activeOptions={{ exact: true }}><Token />tokencount</Link>
+          <Link to="/" className="brand" activeOptions={{ exact: true }}>gumball</Link>
           <nav aria-label="Main">
             <Link to="/" className="navlink" activeOptions={{ exact: true }}>My usage</Link>
             {/* Stays marked on every page inside a group. */}

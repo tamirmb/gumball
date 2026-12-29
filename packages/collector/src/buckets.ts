@@ -4,7 +4,7 @@ import {
   usageUploadSchema,
   type UsageBucket,
   type UsageUpload,
-} from "@tokencount/shared";
+} from "@gumball/shared";
 import { PARSER_VERSION, type TokenCounts, type UsageRecord } from "./transcripts.js";
 
 const HOUR_IN_MILLISECONDS = 3_600_000;

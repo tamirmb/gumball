@@ -1,4 +1,4 @@
-import type { OrgDetails, OrgMember, OrgRole } from "@tokencount/shared";
+import type { OrgDetails, OrgMember, OrgRole } from "@gumball/shared";
 import { Button, ErrorMessage, Section, Select, Table, Tag } from "./components.js";
 import { useFeedback } from "./feedback.js";
 import { describeError, useChange, useOrgMembers, useSession } from "./queries.js";

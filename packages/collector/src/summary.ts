@@ -1,4 +1,4 @@
-import { totalTokens, type UsageBucket } from "@tokencount/shared";
+import { totalTokens, type UsageBucket } from "@gumball/shared";
 
 export type Period = "day" | "hour";
 

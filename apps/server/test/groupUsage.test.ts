@@ -1,4 +1,4 @@
-import type { GroupUsage, OrgDetails, Period, UsageBucket } from "@tokencount/shared";
+import type { GroupUsage, OrgDetails, Period, UsageBucket } from "@gumball/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { deviceShares, user } from "../src/db/schema.js";

@@ -1,0 +1,70 @@
+/* Gumball colors. Load after theme.css, navy.css and brutal.css. It changes colors and nothing else.
+   Black on warm white does the work: text, outlines, and anything chosen or pressed. Pink is a spot
+   color, always flat and outlined in black: the main number, your own row, and the dots in charts.
+   Yellow, green and red are for statuses and the other chart colors. */
+:root {
+  --pink: #ff90e8;
+  --yellow: #ffc900;
+  --green: #23a094;
+  --red: #dc341e;
+
+  --paper: light-dark(#f4f4f0, #161615);
+  --panel: light-dark(#ffffff, #242422);
+  --surface: light-dark(#f4f4f0, #33332f);
+  --ink: light-dark(#000000, #f4f4f0);
+  --muted: light-dark(#5c5c58, #b8b8b0);
+  --line: light-dark(#c9c9c2, #5c5c56);
+  --edge: light-dark(#000000, #f4f4f0);
+  --shadow: light-dark(#000000, #6e6e67);
+  --shade: var(--shadow);
+  --tint: light-dark(#e6e6df, #45453f);
+  --banner: var(--pink);
+  --on-banner: #000000;
+  --danger: light-dark(#cf2c17, #ff8f7d);
+  --ok: light-dark(#5cc4b9, #125f57);
+  --warn: light-dark(#ffc900, #6b5400);
+  --bad: light-dark(#ff9c8a, #7d2416);
+  --turned-ink: #000000;
+  --turned-paper: var(--pink);
+
+  --series: var(--pink);
+  --kind-1: var(--pink);
+  --kind-2: var(--yellow);
+  --kind-3: var(--green);
+  --kind-4: var(--red);
+  --rank-1: var(--pink);
+  --rank-2: var(--yellow);
+  --rank-3: var(--green);
+  --rank-4: var(--red);
+  --rank-5: #ffd9f7;
+  /* Light pink alone is too faint on white, so each dot has an outline. */
+  --dot-edge: light-dark(#000000, #ff90e8);
+  --dots: radial-gradient(circle closest-side, var(--pink) 64%, var(--dot-edge) 70% 86%, transparent 94%);
+}
+:focus-visible, .btn.is-focus { outline-color: var(--ink); }
+
+/* Only black things cast a pink shadow. */
+.btn.primary, .term, .toast { --shade: var(--pink); }
+.btn.primary:hover, .btn.primary.is-hover { border-color: var(--edge); background: var(--pink); color: #000000; box-shadow: 3px 3px 0 var(--shadow); }
+.btn.primary:active, .btn.primary.is-active { background: var(--panel); color: var(--ink); }
+.btn.danger.solid { color: light-dark(#ffffff, #000000); }
+
+/* Title bars and the app's own bar are white, with a black line under them. */
+.sec > h2 { border-bottom: var(--rule); background: var(--panel); color: var(--ink); }
+.app-in > .topbar {
+  --ink: light-dark(#000000, #f4f4f0); --paper: light-dark(#ffffff, #242422); --panel: light-dark(#ffffff, #242422); --edge: var(--ink); --link: var(--ink);
+  --rule: 4px solid var(--edge); --tint: light-dark(#e6e6df, #45453f); --shadow: light-dark(#000000, #6e6e67);
+  background: var(--panel); color: var(--ink); }
+
+.table tr.me, .table tbody tr.me:hover, .turned, .tiles > div:first-child {
+  --muted: #000000; --tint: #ffd9f7; --shade: light-dark(#000000, #6e6e67);
+  --dots: radial-gradient(circle closest-side, var(--yellow) 64%, #000000 70% 86%, transparent 94%); }
+.table tr.me .tag:is(.ok, .warn, .bad) { color: light-dark(#000000, #f4f4f0); }
+.logo, .logo:is(.rank-4, .rank-5) { color: #000000; }
+/* The dots that stand for all other models. */
+.gauge circle { stroke: var(--dot-edge); stroke-width: 1px; }
+.logo.rank-others { background: radial-gradient(circle closest-side, var(--series) 46%, var(--dot-edge) 50% 60%, transparent 66%) center / 12px 12px; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+.term { background: #000000; color: #f4f4f0; }
+.term i { color: var(--pink); } .term b { color: var(--yellow); }
+.term .btn { border-color: #f4f4f0; color: #f4f4f0; } .term .btn:hover { background: var(--pink); color: #000000; }

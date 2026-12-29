@@ -1,4 +1,4 @@
-import type { InviteSummary } from "@tokencount/shared";
+import type { InviteSummary } from "@gumball/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { request } from "./api.js";

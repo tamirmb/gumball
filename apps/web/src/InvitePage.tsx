@@ -1,4 +1,4 @@
-import type { InvitePreview } from "@tokencount/shared";
+import type { InvitePreview } from "@gumball/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { request, RequestError } from "./api.js";

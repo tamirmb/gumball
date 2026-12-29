@@ -32,13 +32,12 @@ const ICONS = {
 const icon = window.LOOK?.icon ?? ((name, size = 18) => sprite(ICONS[name], {}, size));
 
 const FACES = {
-  t: ["............", "....##......", "...#####....", "....##......", "....##......", "....##.#....", ".....###....", "............"],
   1: [".....##.....", "....###.....", ".....##.....", ".....##.....", ".....##.....", ".....##.....", "....####....", "............"],
   2: ["....###.....", "...##.##....", "......##....", ".....##.....", "....##......", "...##.......", "...#####....", "............"],
   3: ["...####.....", "......##....", "......##....", "....###.....", "......##....", "......##....", "...####.....", "............"],
 };
-/** The one mark of the product: a token. It is the logo, the medal and the empty state. */
-function pixelToken(face = "t", [body, light, dark] = ["Y", "W", "y"], size = 24, label) {
+/** The medal for the first three places. */
+function pixelToken(face, [body, light, dark] = ["Y", "W", "y"], size = 24, label) {
   const rows = ["...KKKKKK...", ".KKLLLLLLKK.", ".KLBBBBBBDK.", "KLBBBBBBBBDK", "KLBBBBBBBBDK", "KLBBBBBBBBDK", "KLBBBBBBBBDK", "KLBBBBBBBBDK", "KLBBBBBBBBDK", ".KLBBBBBBDK.", ".KKDDDDDDKK.", "...KKKKKK..."]
     .map((row, y) => [...row].map((cell, x) => (FACES[face][y - 2]?.[x] === "#" ? "K" : cell)).join(""));
   return sprite(rows, { ...COLORS, B: COLORS[body], L: COLORS[light], D: COLORS[dark] }, size, label);
@@ -208,11 +207,11 @@ const isPrivate = () => state.role === "member" && !state.shows;
 
 function topbar(active) {
   const link = (screen, label) => `<button type="button" class="navlink" data-go="${screen}" ${active === screen ? 'aria-current="page"' : ""}>${label}</button>`;
-  return `<header class="topbar"><a class="brand" href="#sample-app">${token()}tokencount</a><nav aria-label="Main">${link("usage", "My usage")}${link("leaderboard", "Acme")}${link("new-group", "New group")}</nav>
+  return `<header class="topbar"><a class="brand" href="#sample-app">gumball</a><nav aria-label="Main">${link("usage", "My usage")}${link("leaderboard", "Acme")}${link("new-group", "New group")}</nav>
     <div class="row account">${link("account", "sam@acme.example")}${button("Sign out", 'data-go="sign-in"', "sm")}</div></header>`;
 }
 const page = (active, body) => `<div class="app-in">${topbar(active)}<div class="stack-3">${body}</div></div>`;
-const gate = (body) => `<div class="gate"><div class="brand">${token()}tokencount</div><div class="panel lift stack-2">${body}</div></div>`;
+const gate = (body) => `<div class="gate"><div class="brand">gumball</div><div class="panel lift stack-2">${body}</div></div>`;
 
 function selected() {
   const members = new Set(membersOf(state.group).map(({ id }) => id)), end = state.period === "custom" ? Date.parse(state.to) : TODAY;
@@ -228,7 +227,7 @@ function leaderboard(list) {
         .map(({ person, usage }) => ({ usage, me: person.isMe, name: `${person.nickname ? (state.role === "manager" ? `${person.name} <span class="muted">(${person.nickname})</span>` : person.nickname) : person.name}${person.isMe ? ' <span class="tag you">You</span>' : ""}`, details: [usage.days, usage.sessions, plain(usage.responses)] }))
     : children.map((id) => { const usage = total(list.filter((s) => isBelow(PEOPLE[s.person].group, id))), isHidden = isPrivate() && usage.people > 0 && usage.people < 3;
         return { usage: isHidden ? null : usage, name: `<button type="button" class="linkish" data-group="${id}">${GROUPS[id].name}</button>`, details: [`${usage.people} of ${membersOf(id).length}`, ...(isHidden ? ["Hidden", "Hidden"] : [usage.sessions, plain(usage.responses)])] }; });
-  if (entries.length === 0) return `<div class="empty">${token("t", MEDALS[2], 36)}<h3>No shared usage in this period</h3><p>Try a longer period, or clear the model and app filters.</p></div>`;
+  if (entries.length === 0) return `<div class="empty"><h3>No shared usage in this period</h3><p>Try a longer period, or clear the model and app filters.</p></div>`;
   entries.sort((left, right) => (right.usage?.[metric] ?? -1) - (left.usage?.[metric] ?? -1));
   const highest = entries[0].usage?.[metric] || 1, other = metric === "cost" ? "tokens" : "cost", titles = { cost: "Cost", tokens: "Tokens" };
   const hidden = '<span class="tag hidden"><span>Hidden</span></span>';
@@ -321,20 +320,20 @@ function usagePage() {
     ${section("Groups", table(["Name", ""], 1, [{ cells: ['<button type="button" class="linkish" data-group="acme">Acme</button>', button("Leave Acme", 'data-ask="leave" data-name="Acme"', "sm")] }, { cells: ["Acme Research", button("Join Acme Research", 'data-toast="You joined Acme Research"', "sm")] }]))}`);
 }
 
-const SETUP = ["npm install -g https://tokens.acme.example/collector.tgz", "tokencount login --server https://tokens.acme.example", "tokencount sync", "tokencount install-hook"];
+const SETUP = ["npm install -g https://tokens.acme.example/collector.tgz", `gumball login --server https://tokens.acme.example`, `gumball sync`, `gumball install-hook`];
 /** Each screen of the app: its name in the picker, its address, how it is drawn, and what is different from the prototype. */
 const SCREENS = {
   "sign-in": ["Sign in", "/", () => gate(`<h1>Sign in</h1><p>See how your group uses Claude Code.</p>${button("Continue with Google", 'data-go="usage" style="width:100%"', "primary")}`), "The form sits in a raised panel, with one main button on the page."],
-  device: ["Link a device", "/device", () => gate(`<h1>Link a device</h1><p>Only approve this if you just ran <code>tokencount login</code> and your terminal shows the same code.</p><input class="input code-input" id="login-code" aria-label="Login code" autocomplete="off" value="KTRX-48BN">
+  device: ["Link a device", "/device", () => gate(`<h1>Link a device</h1><p>Only approve this if you just ran <code>gumball login</code> and your terminal shows the same code.</p><input class="input code-input" id="login-code" aria-label="Login code" autocomplete="off" value="KTRX-48BN">
       <p class="small muted">The device can then upload token counts, models, session IDs and times to your account. It never sends messages, code or file names.</p>
       <fieldset><legend class="field" style="margin-bottom:8px">Share this device's usage with Acme?</legend><div class="options">${each(["Yes, including the last 30 days", "Yes, from now on", "No, keep it private"], (label, index) => `<label class="check"><input type="radio" name="share" id="share-choice-${index}" data-answer><span>${label}</span></label>`)}</div></fieldset>
       <div class="row">${button("Approve", 'data-go="linked" data-needs-answer disabled', "primary")}${button("Deny", 'data-go="denied"')}</div>`), "The code is the largest thing here, so it is easy to compare with the terminal. Approve stays off until the sharing question has an answer."],
-  linked: ["Device linked", "/device", () => gate(`${icon("check", 48)}<h1>Device linked</h1><p>You can close this page and return to your terminal.</p>${button("Go to my usage", 'data-go="usage"')}`), "A finished step gets a picture and one way onward."],
+  linked: ["Device linked", "/device", () => gate(`${icon("check", 48)}<h1>Device linked</h1><p>You're all set. Close this page and return to your terminal.</p>${button("Go to my usage", 'data-go="usage"')}`), "A finished step gets a picture and one way onward."],
   denied: ["Login denied", "/device", () => gate(`${icon("close", 48)}<h1>Login denied</h1><p>The device was not linked to your account.</p>${button("Go to my usage", 'data-go="usage"')}`), "Same layout as success. Denying is a normal choice, so nothing turns red."],
   invite: ["Invite", "/invite", () => gate(`<h1>Join <span class="typed">Acme</span></h1><p>You will join Acme and its subgroup Platform.</p><p class="note">${icon("hidden")}<span>Joining does not share your usage. You choose that separately for each device.</span></p>${button("Join Acme", 'data-go="leaderboard" style="width:100%"', "primary")}`), "The privacy promise is a note of its own instead of the end of a paragraph."],
   "invite-expired": ["Expired invite", "/invite", () => gate(`<h1>Invite not available</h1><p class="note bad">${icon("warning")}<span>This invite has expired or was already used. Ask for a new one.</span></p>${button("Go to my usage", 'data-go="usage"')}`), "Errors say what happened and what to do next."],
-  start: ["First run", "/", () => page("usage", `<section class="stack-2"><h1>My usage</h1><div class="empty">${token("t", MEDALS[1], 48)}<h3>No usage yet</h3><p>Link a computer to start counting. You need Node.js 22.13 or later.</p></div></section>${section("Link this computer", `${terminal(SETUP.map((line) => `<i>$ </i>${line}`).join("\n"), SETUP.join("\n"))}
-      <p class="prose">The last command keeps your usage up to date while you use Claude Code. Only token counts are sent, never prompts, code or file names. To see exactly what would be sent, run <code>tokencount sync --dry-run --json</code>.</p>`)}`), "Setup comes first on an empty page, and all four commands copy at once."],
+  start: ["First run", "/", () => page("usage", `<section class="stack-2"><h1>My usage</h1><div class="empty"><h3>The machine is empty</h3><p>Link a computer to start filling it. You need Node.js 22.13 or later.</p></div></section>${section("Link this computer", `${terminal(SETUP.map((line) => `<i>$ </i>${line}`).join("\n"), SETUP.join("\n"))}
+      <p class="prose">The last command keeps your usage up to date while you use Claude Code. Only token counts are sent, never prompts, code or file names. To see exactly what would be sent, run <code>gumball sync --dry-run --json</code>.</p>`)}`), "Setup comes first on an empty page, and all four commands copy at once."],
   usage: ["My usage", "/", usagePage, "Three totals sit above the table, which starts short. Each device is a card with a sync status, so one that stopped syncing stands out."],
   leaderboard: ["Leaderboard", "/groups/acme", () => groupPage("leaderboard"), "Period, metric and ranking are one-press switches instead of dropdowns. The top three get tokens, and your own row is tinted."],
   overview: ["Overview", "/groups/acme?tab=overview", () => groupPage("overview"), "The four totals share one ruled block. Kinds of token becomes a single split bar, because cache reads dwarf the rest."],
@@ -343,7 +342,7 @@ const SCREENS = {
   "new-group": ["New group", "/new-group", () => page("new-group", `<section class="stack-2"><h1>New group</h1><p class="prose">You will be its owner. You can invite people and add subgroups, such as departments and teams, next.</p><form class="inline-form" data-toast="Group created"><label class="field">Group name<input class="input" id="new-group-name" maxlength="100"></label><button class="btn primary">Create</button></form></section>`), "The field has a visible label instead of only a placeholder."],
   account: ["Account", "/account", () => page("account", `<h1>Account</h1>${section("Your data", `<p>Everything stored about you, including your usage per hour, as a JSON file.</p>${button(`${icon("download", 16)}Download my data`, 'data-toast="The real app downloads a JSON file here"')}`)}
       <section class="zone"><h2>Delete account</h2><p class="prose">This erases your account, devices and usage, and removes you from every group and leaderboard. A group with nobody else in it is deleted too. It cannot be undone. Backups are overwritten within about 30 days.</p>${confirmForm("delete-account", "sam@acme.example", "Delete my account")}</section>`), "Exporting is a plain button. Deleting uses the same red fence as groups."],
-  offline: ["Server unreachable", "/", () => gate(`<h1>Cannot reach tokencount</h1><p class="note bad">${icon("warning")}<span>Check your connection and reload the page.</span></p>`), "The full-page version of an error note."],
+  offline: ["Server unreachable", "/", () => gate(`<h1>Cannot reach Gumball</h1><p class="note bad">${icon("warning")}<span>Check your connection and reload the page.</span></p>`), "The full-page version of an error note."],
 };
 const ASKS = {
   unlink: (name) => [`Unlink ${name}?`, "Usage it already uploaded is kept, and stays shared.", "Unlink", ""],
@@ -437,16 +436,16 @@ for (const holder of $$("[data-icon]")) holder.innerHTML = icon(holder.dataset.i
 for (const holder of $$("[data-token]")) holder.innerHTML = token(holder.dataset.token, MEDALS[holder.dataset.medal ?? 1], Number(holder.dataset.size ?? 24));
 $("#icons").innerHTML = each(Object.keys(ICONS), (name) => `<li>${icon(name, 36)}<small>${name}</small></li>`);
 $("#space").innerHTML = each([4, 8, 12, 16, 24, 32, 48, 72], (size, index) => `<li><code>--s${index + 1}</code><span class="num">${size}px</span><i style="width:${size}px"></i></li>`);
-$("#demo-setup").innerHTML = terminal(`<i>$ </i>tokencount status
+$("#demo-setup").innerHTML = terminal(`<i>$ </i>gumball status
 Account:    sam@acme.example
 Server:     https://tokens.acme.example
 Device:     Studio Mac
 Last sync:  12/17/2026, 4:21:07 PM
 Waiting:    0 hourly totals
 
-<i>$ </i>tokencount sync
+<i>$ </i>gumball sync
 Uploaded 14 hourly totals.
-<b>Warning: 1 had an impossible date. Check this machine's clock.</b>`, "tokencount status");
+<b>Warning: 1 had an impossible date. Check this machine's clock.</b>`, `gumball status`);
 {
   const days = Array.from({ length: 14 }, (_, index) => TODAY - (13 - index) * DAY);
   const list = SESSIONS.filter((s) => s.day >= days[0] && isBelow(PEOPLE[s.person].group, "engineering")), usage = total(list);

@@ -15,10 +15,10 @@ const SHARING_OPTIONS: { value: Sharing; label: string }[] = [
 
 function describeError(error: Error): string {
   if (error instanceof RequestError && error.code === "expired_token") {
-    return "This code has expired. Run tokencount login again.";
+    return "This code has expired. Run gumball login again.";
   }
   if (error instanceof RequestError && error.status < 500) {
-    return "This code is not valid, or was already used. Run tokencount login again.";
+    return "This code is not valid, or was already used. Run gumball login again.";
   }
   return "Something went wrong. Please try again.";
 }
@@ -54,7 +54,7 @@ export function DevicePage() {
       >
         <p>
           {decide.data === "approve"
-            ? "You can close this page and return to your terminal."
+            ? "You're all set. Close this page and return to your terminal."
             : "The device was not linked to your account."}
         </p>
         <HomeLink />
@@ -67,7 +67,7 @@ export function DevicePage() {
   return (
     <CenteredPage title="Link a device">
       <p>
-        Only approve this if you just ran <code>tokencount login</code> and your terminal shows the same code.
+        Only approve this if you just ran <code>gumball login</code> and your terminal shows the same code.
       </p>
       <TextInput
         aria-label="Login code"

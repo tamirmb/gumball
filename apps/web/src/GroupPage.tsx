@@ -1,4 +1,4 @@
-import type { OrgDetails, Period } from "@tokencount/shared";
+import type { OrgDetails, Period } from "@gumball/shared";
 import { Link, Navigate, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Icon } from "./artwork.js";
 import { Button, ErrorMessage, Loading, Note, Select, Switch, TextInput } from "./components.js";

@@ -1,4 +1,4 @@
-import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember } from "@tokencount/shared";
+import type { DeviceSummary, GroupUsage, Me, OrgDetails, OrgMember } from "@gumball/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFeedback } from "./feedback.js";
 import { request, RequestError, type BrowserSession } from "./api.js";

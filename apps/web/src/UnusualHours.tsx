@@ -1,4 +1,4 @@
-import type { UnusualHour } from "@tokencount/shared";
+import type { UnusualHour } from "@gumball/shared";
 import { Section, Table, Tag } from "./components.js";
 import { formatCount, formatTokens } from "./format.js";
 

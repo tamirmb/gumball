@@ -9,11 +9,11 @@ let directory: string;
 let settingsPath: string;
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), "tokencount-hook-"));
+  directory = mkdtempSync(join(tmpdir(), "gumball-hook-"));
   mkdirSync(join(directory, "claude"));
   settingsPath = join(directory, "claude/settings.json");
   vi.stubEnv("CLAUDE_CONFIG_DIR", join(directory, "claude"));
-  vi.stubEnv("TOKENCOUNT_CONFIG_DIR", join(directory, "config"));
+  vi.stubEnv("GUMBALL_CONFIG_DIR", join(directory, "config"));
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -34,7 +34,7 @@ describe("changing settings", () => {
     const twice = withHooks(once, "/bin/node", "/new path/cli.js");
     expect(twice.hooks!.Stop).toEqual([
       existing.hooks!.Stop![0],
-      { hooks: [{ type: "command", command: "/bin/node", args: ["/new path/cli.js", "run-tokencount-hook", "Stop"], timeout: 10 }] },
+      { hooks: [{ type: "command", command: "/bin/node", args: ["/new path/cli.js", "run-gumball-hook", "Stop"], timeout: 10 }] },
     ]);
     expect(twice.hooks!.SessionEnd).toHaveLength(1);
     expect(twice.hooks!.PreToolUse).toEqual(existing.hooks!.PreToolUse);

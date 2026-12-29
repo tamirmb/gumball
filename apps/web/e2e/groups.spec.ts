@@ -52,7 +52,7 @@ test("an owner sets up a group, invites someone, and they choose what to share",
 
   // Approving needs an explicit sharing answer.
   // Like the real collector, this request carries no browser cookies.
-  const response = await request.post("/api/auth/device/code", { data: { client_id: "tokencount-collector" } });
+  const response = await request.post("/api/auth/device/code", { data: { client_id: "gumball-collector" } });
   expect(response.status()).toBe(200);
   const code = (await response.json()) as { user_code: string; device_code: string };
   await member.goto(`/device?user_code=${code.user_code}`);

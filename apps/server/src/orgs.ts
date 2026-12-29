@@ -8,7 +8,7 @@ import type {
   OrgDetails,
   OrgMember,
   OrgRole,
-} from "@tokencount/shared";
+} from "@gumball/shared";
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { loadOrgPeople, type Access } from "./access.js";
 import type { AppDatabase } from "./db/database.js";

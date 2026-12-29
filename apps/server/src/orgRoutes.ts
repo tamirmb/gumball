@@ -1,4 +1,4 @@
-import { GROUP_ADDRESS, PERIODS, type UsageQuery } from "@tokencount/shared";
+import { GROUP_ADDRESS, PERIODS, type UsageQuery } from "@gumball/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import * as z from "zod";
 import { loadAccess } from "./access.js";

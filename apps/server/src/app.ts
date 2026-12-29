@@ -2,7 +2,7 @@ import {
   usageUploadSchema,
   type CollectorStatus,
   type LinkedDevice,
-} from "@tokencount/shared";
+} from "@gumball/shared";
 import { APIError } from "better-auth/api";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -172,7 +172,7 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
   });
 
   app.get("/api/v1/me/export", requireUser, (context) => {
-    context.header("Content-Disposition", 'attachment; filename="tokencount.json"');
+    context.header("Content-Disposition", 'attachment; filename="gumball.json"');
     return context.json(exportAccount(database, context.get("user").id));
   });
 

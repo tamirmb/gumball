@@ -1,4 +1,4 @@
-// The token and line icons of the design system. The originals are drawn in design/navy.js.
+// The rank marks and line icons of the design system. The originals are drawn in design/navy.js.
 import type { ReactNode } from "react";
 
 const LINES = {
@@ -32,25 +32,14 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   );
 }
 
-/** Without a rank this is the logo. First place is solid, second has two rings, third has one. */
-export function Token({ rank, size = 24 }: { rank?: 1 | 2 | 3; size?: number }) {
-  const isSolid = rank === undefined || rank === 1;
-  const ink = isSolid ? "var(--paper)" : "currentColor";
+/** Marks the first three places. First is solid, second has two rings, third has one. */
+export function Token({ rank, size = 24 }: { rank: 1 | 2 | 3; size?: number }) {
+  const isSolid = rank === 1;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      style={{ display: "block", flex: "none" }}
-      {...(rank ? { role: "img", "aria-label": `Rank ${rank}` } : { "aria-hidden": true })}
-    >
+    <svg width={size} height={size} viewBox="0 0 48 48" style={{ display: "block", flex: "none" }} role="img" aria-label={`Rank ${rank}`}>
       <circle cx="24" cy="24" r="22.5" fill={isSolid ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.5" />
       {rank === 2 && <circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" strokeWidth="2" />}
-      {rank ? (
-        <text x="24" y="32.5" textAnchor="middle" fontSize="25" fontWeight="600" fill={ink}>{rank}</text>
-      ) : (
-        <path d="M22.5 12v18q0 5 6.5 5M15.5 20h14" fill="none" stroke={ink} strokeWidth="5" />
-      )}
+      <text x="24" y="32.5" textAnchor="middle" fontSize="25" fontWeight="600" fill={isSolid ? "var(--paper)" : "currentColor"}>{rank}</text>
     </svg>
   );
 }

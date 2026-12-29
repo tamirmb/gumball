@@ -1,6 +1,6 @@
 // Draws "My usage" as a picture for social media: the same parts as the page, in the colors it has right now.
 // It is drawn on a canvas instead of copied from the page, so it looks the same from any window size.
-// The measurements are those of the page in a wide window. See design/brutal.css.
+// The measurements are those of the page in a wide window. See design/brutal.css and design/gumball.css.
 import { formatShare, formatTokens } from "./format.js";
 import type { Part } from "./ModelBreakdown.js";
 import { findProvider } from "./providers.js";
@@ -42,7 +42,7 @@ function readColors(shades: string[]) {
   };
   const colors = {
     paper: read("paper"), panel: read("panel"), ink: read("ink"), muted: read("muted"),
-    edge: read("edge"), shadow: read("shadow"), shade: read("shade"), series: read("series"),
+    edge: read("edge"), shadow: read("shadow"), shade: read("shade"), series: read("series"), dotEdge: read("dot-edge"),
     shades: new Map(shades.map((shade) => [shade, read(shade)])),
   };
   // The first tile, where ink and paper trade places.
@@ -59,10 +59,12 @@ function shorten(context: Context, text: string, width: number): string {
   return `${text.slice(0, end)}…`;
 }
 
+/** Pale dots need their outline. The stroke is centered on the edge, so callers leave room for it. */
 function drawDot(context: Context, x: number, y: number, radius: number) {
   context.beginPath();
   context.arc(x, y, radius, 0, 2 * Math.PI);
   context.fill();
+  context.stroke();
 }
 
 /** The dots that stand for all other models. */
@@ -132,16 +134,8 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   const brandMiddle = TITLE_BASELINE - 31;
   context.font = brandLook.font;
   context.letterSpacing = `${brandLook.spacing}px`;
-  const brandLeft = PADDING + CONTENT_WIDTH - context.measureText("tokencount").width;
-  write("tokencount", brandLeft, brandMiddle + 8, brandLook);
-  // The same mark as Token in artwork.tsx.
-  place(brandLeft - 44, brandMiddle - 16, 32 / 48, () => {
-    context.fillStyle = colors.ink;
-    drawDot(context, 24, 24, 23.75);
-    context.strokeStyle = colors.paper;
-    context.lineWidth = 5;
-    context.stroke(new Path2D("M22.5 12v18q0 5 6.5 5M15.5 20h14"));
-  });
+  const brandLeft = PADDING + CONTENT_WIDTH - context.measureText("gumball").width;
+  write("gumball", brandLeft, brandMiddle + 8, brandLook);
 
   // The tiles
   drawBox(TILES.top, TILES.height, colors.shade);
@@ -179,6 +173,8 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
       } else {
         context.save();
         context.clip(outline);
+        context.strokeStyle = colors.dotEdge;
+        context.lineWidth = 1;
         drawDotPattern(context, 400, 203);
         context.restore();
       }
@@ -198,14 +194,18 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
     place(LIST.left, top, 1, () => {
       context.fillStyle = color ?? colors.series;
       if (color) context.fillRect(0, 0, LOGO_SIZE, LOGO_SIZE);
-      else place(6, 6, 1, () => drawDotPattern(context, LOGO_SIZE - 12, LOGO_SIZE - 12));
+      else {
+        context.strokeStyle = colors.dotEdge;
+        context.lineWidth = 1;
+        place(6, 6, 1, () => drawDotPattern(context, LOGO_SIZE - 12, LOGO_SIZE - 12));
+      }
       context.strokeStyle = colors.edge;
       context.lineWidth = 3;
       context.strokeRect(1.5, 1.5, LOGO_SIZE - 3, LOGO_SIZE - 3);
     });
     if (model !== undefined) {
-      // Same as .logo in theme.css: the two lightest shades need ink on top.
-      const logoColor = shade === "rank-4" || shade === "rank-5" ? colors.ink : colors.panel;
+      // Same as .logo in gumball.css.
+      const logoColor = "#000000";
       const provider = findProvider(model);
       if (provider) {
         place(LIST.left + 11, top + 11, 26 / 24, () => {
@@ -229,8 +229,10 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
     const dots = Math.max(1, Math.round(barWidth / DOT_SIZE));
     const dotWidth = barWidth / dots;
     context.fillStyle = colors.series;
+    context.strokeStyle = colors.dotEdge;
+    context.lineWidth = 1;
     for (let dot = 0; dot < dots; dot++) {
-      drawDot(context, LIST.left + (dot + 0.5) * dotWidth, top + 60, Math.min(dotWidth, DOT_SIZE) * 0.43);
+      drawDot(context, LIST.left + (dot + 0.5) * dotWidth, top + 60, Math.min(dotWidth, DOT_SIZE) * 0.4);
     }
   });
 

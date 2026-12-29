@@ -1,4 +1,4 @@
-import { totalTokens, type HourlyUsage } from "@tokencount/shared";
+import { totalTokens, type HourlyUsage } from "@gumball/shared";
 
 export interface UsageRow {
   key: string;

@@ -1,4 +1,4 @@
-import type { InvitePreview, Me, OrgDetails, OrgMember } from "@tokencount/shared";
+import type { InvitePreview, Me, OrgDetails, OrgMember } from "@gumball/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { devices, deviceShares, invites, orgMembers, orgs, user } from "../src/db/schema.js";

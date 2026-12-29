@@ -7,9 +7,9 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-const LABEL = "tokencount.sync";
+const LABEL = "gumball.sync";
 /** The system starts the job without the settings of the user's shell. */
-const PASSED_ON = ["CLAUDE_CONFIG_DIR", "TOKENCOUNT_CONFIG_DIR", "XDG_CONFIG_HOME"];
+const PASSED_ON = ["CLAUDE_CONFIG_DIR", "GUMBALL_CONFIG_DIR", "XDG_CONFIG_HOME"];
 
 export interface Job {
   command: string[];
@@ -43,7 +43,7 @@ const quoteForSystemd = (text: string) =>
 export function createSystemdService({ command, environment }: Job): string {
   const variables = Object.entries(environment).map(([name, value]) => `Environment=${quoteForSystemd(`${name}=${value}`)}\n`);
   return `[Unit]
-Description=Upload Claude Code usage to tokencount
+Description=Upload Claude Code usage to Gumball
 
 [Service]
 Type=oneshot
@@ -52,7 +52,7 @@ ${variables.join("")}ExecStart=${command.map((part) => quoteForSystemd(part).rep
 }
 
 export const SYSTEMD_TIMER = `[Unit]
-Description=Upload Claude Code usage to tokencount every hour
+Description=Upload Claude Code usage to Gumball every hour
 
 [Timer]
 OnCalendar=hourly
@@ -65,7 +65,7 @@ WantedBy=timers.target
 
 const launchAgentPath = () => join(homedir(), "Library/LaunchAgents", `${LABEL}.plist`);
 const systemdPath = (kind: "service" | "timer") =>
-  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "systemd/user", `tokencount.${kind}`);
+  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "systemd/user", `gumball.${kind}`);
 
 function jobPath(): string | undefined {
   if (process.platform === "darwin") return launchAgentPath();
@@ -90,7 +90,7 @@ const stopLaunchAgent = () => execute("launchctl", ["bootout", `${launchDomain()
 
 export async function installSchedule(command: string[]): Promise<{ path: string }> {
   const path = jobPath();
-  if (!path) throw new Error("An hourly sync is only available on macOS and Linux. Use tokencount install-hook instead.");
+  if (!path) throw new Error("An hourly sync is only available on macOS and Linux. Use gumball install-hook instead.");
   const environment = Object.fromEntries(
     PASSED_ON.flatMap((name) => (process.env[name] ? [[name, process.env[name]] as const] : [])),
   );
@@ -102,7 +102,7 @@ export async function installSchedule(command: string[]): Promise<{ path: string
     await write(systemdPath("service"), createSystemdService({ command, environment }));
     await write(path, SYSTEMD_TIMER);
     await control("systemctl", "--user", "daemon-reload");
-    await control("systemctl", "--user", "enable", "--now", "tokencount.timer");
+    await control("systemctl", "--user", "enable", "--now", "gumball.timer");
   }
   return { path };
 }
@@ -113,7 +113,7 @@ export async function uninstallSchedule(): Promise<void> {
     await stopLaunchAgent();
     await rm(launchAgentPath(), { force: true });
   } else {
-    await control("systemctl", "--user", "disable", "--now", "tokencount.timer");
+    await control("systemctl", "--user", "disable", "--now", "gumball.timer");
     await rm(systemdPath("timer"), { force: true });
     await rm(systemdPath("service"), { force: true });
     await control("systemctl", "--user", "daemon-reload");

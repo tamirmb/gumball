@@ -15,12 +15,10 @@ const LINES = {
 };
 const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="square" stroke-linejoin="miter" style="flex:none" aria-hidden="true">${LINES[name]}</svg>`;
 
-/** First place is solid, second has a double ring, third a single one. The logo is the solid token. */
-function token(face = "t", medal, size = 24, label) {
-  const isSolid = face === "t" || String(face) === "1", ink = isSolid ? "var(--paper)" : "currentColor";
-  const mark = face === "t"
-    ? `<path d="M22.500 12v18q0 5 6.500 5M15.500 20h14" fill="none" stroke="${ink}" stroke-width="5"/>`
-    : `<text x="24" y="32.500" text-anchor="middle" font-size="25" font-weight="600" fill="${ink}">${face}</text>`;
+/** First place is solid, second has a double ring, third a single one. */
+function token(face, medal, size = 24, label) {
+  const isSolid = String(face) === "1", ink = isSolid ? "var(--paper)" : "currentColor";
+  const mark = `<text x="24" y="32.500" text-anchor="middle" font-size="25" font-weight="600" fill="${ink}">${face}</text>`;
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" style="display:block;flex:none" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>
     <circle cx="24" cy="24" r="22.500" fill="${isSolid ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.500"/>${String(face) === "2" ? '<circle cx="24" cy="24" r="17.500" fill="none" stroke="currentColor" stroke-width="2"/>' : ""}${mark}</svg>`;
 }

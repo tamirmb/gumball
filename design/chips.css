@@ -1,4 +1,4 @@
-/* Second look for tokencount. Load after theme.css: it changes the look, not the structure.
+/* Second look for Gumball. Load after theme.css: it changes the look, not the structure.
    Every corner is square. Only the tokens themselves are round.
    Idea: anything you can press has a solid edge under it, like a token, and sinks when pressed. */
 :root {

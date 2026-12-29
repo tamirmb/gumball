@@ -1,4 +1,4 @@
-import type { Me } from "@tokencount/shared";
+import type { Me } from "@gumball/shared";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Empty, ErrorMessage, Loading, Section, Table, Tag } from "./components.js";

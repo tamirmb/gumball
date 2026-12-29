@@ -1,4 +1,4 @@
-# tokencount: product spec (v0.1)
+# Gumball: product spec (v0.1)
 
 Group leaderboards for coding agent usage. The first customer is an internal company deployment, followed later by a public spin-off for friends and online groups.
 

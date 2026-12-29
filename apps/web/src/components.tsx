@@ -6,8 +6,8 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
-import { GROUP_ADDRESS } from "@tokencount/shared";
-import { Icon, Token, type IconName } from "./artwork.js";
+import { GROUP_ADDRESS } from "@gumball/shared";
+import { Icon, type IconName } from "./artwork.js";
 
 const BUTTON_STYLES = { primary: "primary", secondary: "", danger: "danger", "danger-solid": "danger solid" };
 
@@ -31,7 +31,7 @@ export function CenteredPage({ title, icon, children }: { title: string; icon?: 
   return (
     <main className="app">
       <div className="gate">
-        <div className="brand"><Token />tokencount</div>
+        <div className="brand">gumball</div>
         <div className="panel lift stack-2">
           {icon && <Icon name={icon} size={48} />}
           <h1>{title}</h1>
@@ -85,7 +85,7 @@ export function Tile({ label, value, note }: { label: string; value: string | nu
 export function Empty({ icon, title, children }: { icon?: IconName; title: string; children: ReactNode }) {
   return (
     <div className="empty">
-      {icon ? <Icon name={icon} size={36} /> : <Token size={36} />}
+      {icon && <Icon name={icon} size={36} />}
       <h3>{title}</h3>
       {children}
     </div>

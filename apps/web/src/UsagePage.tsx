@@ -1,4 +1,4 @@
-import type { DeviceSummary, HourlyUsage, Me } from "@tokencount/shared";
+import type { DeviceSummary, HourlyUsage, Me } from "@gumball/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { request } from "./api.js";
@@ -27,11 +27,11 @@ function Usage({ days, hasDevices }: { days: number; hasDevices: boolean }) {
   if (rows.length === 0) {
     return hasDevices ? (
       <Empty title="No usage in this period">
-        <p>Try a longer period, or run <code>tokencount status</code> on a computer you linked.</p>
+        <p>Try a longer period, or run <code>gumball status</code> on a computer you linked.</p>
       </Empty>
     ) : (
-      <Empty title="No usage yet">
-        <p>Link a computer to start counting. You need Node.js 22.13 or later.</p>
+      <Empty title="The machine is empty">
+        <p>Link a computer to start filling it. You need Node.js 22.13 or later.</p>
       </Empty>
     );
   }
@@ -162,9 +162,9 @@ function Device({ device, orgs }: { device: DeviceSummary; orgs: Me["orgs"] }) {
 function Setup() {
   const commands = [
     `npm install -g ${window.location.origin}/collector.tgz`,
-    `tokencount login --server ${window.location.origin}`,
-    "tokencount sync",
-    "tokencount install-hook",
+    `gumball login --server ${window.location.origin}`,
+    "gumball sync",
+    "gumball install-hook",
   ];
   return (
     <Section title="Link this computer" id="devices">
@@ -175,7 +175,7 @@ function Setup() {
       <p className="prose">
         The last command keeps your usage up to date while you use Claude Code. Only token counts are sent, never
         prompts, code or file names. To see exactly what would be sent, run{" "}
-        <code>tokencount sync --dry-run --json</code>.
+        <code>gumball sync --dry-run --json</code>.
       </p>
     </Section>
   );

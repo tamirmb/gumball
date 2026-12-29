@@ -17,10 +17,8 @@ const LINES = {
 };
 const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="square" stroke-linejoin="miter" style="flex:none" aria-hidden="true">${LINES[name]}</svg>`;
 
-function token(face = "t", [body] = ["Y"], size = 24, label) {
-  const mark = face === "t"
-    ? `<path d="M23 12.500v17q0 5 6.500 5M16 20h14" fill="none" stroke="${INK}" stroke-width="5.500" stroke-linecap="round"/>`
-    : `<text x="24" y="33" text-anchor="middle" font-size="26" font-weight="800" fill="${INK}">${face}</text>`;
+function token(face, [body] = ["Y"], size = 24, label) {
+  const mark = `<text x="24" y="33" text-anchor="middle" font-size="26" font-weight="800" fill="${INK}">${face}</text>`;
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" style="display:block;flex:none" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>
     <circle cx="24" cy="24" r="22" fill="${BODY[body]}" stroke="${INK}" stroke-width="3.500"/><circle cx="24" cy="24" r="18.200" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="7 12.060"/>${mark}</svg>`;
 }

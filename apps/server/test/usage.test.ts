@@ -1,4 +1,4 @@
-import type { HourlyUsage, UsageBucket } from "@tokencount/shared";
+import type { HourlyUsage, UsageBucket } from "@gumball/shared";
 import { expect, test } from "vitest";
 import { usageBuckets, user } from "../src/db/schema.js";
 import { database, linkDevice, send, signIn, status } from "./helpers.js";

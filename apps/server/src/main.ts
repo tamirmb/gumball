@@ -42,7 +42,7 @@ const app = createApp(database, auth, {
 serveSite(app, environment.SITE_DIRECTORY);
 
 const server = serve({ fetch: app.fetch, port: environment.PORT }, () =>
-  console.log(`tokencount listening on port ${environment.PORT}`),
+  console.log(`gumball listening on port ${environment.PORT}`),
 );
 const stopCleaningUp = cleanUpDaily(database);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

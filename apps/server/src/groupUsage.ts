@@ -1,5 +1,5 @@
 // The numbers behind a group's leaderboard and overview.
-import { totalTokens, type GroupOverview, type GroupUsage, type UsageQuery, type UsageTotals } from "@tokencount/shared";
+import { totalTokens, type GroupOverview, type GroupUsage, type UsageQuery, type UsageTotals } from "@gumball/shared";
 import { and, countDistinct, desc, eq, gt, gte, inArray, lt, sum } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { loadOrgPeople, type Access } from "./access.js";

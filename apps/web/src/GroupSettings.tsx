@@ -1,4 +1,4 @@
-import type { OrgDetails } from "@tokencount/shared";
+import type { OrgDetails } from "@gumball/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AddressInput, Button, Checkbox, DangerZone, ErrorMessage, NameForm, Section, Select, TypeToConfirm } from "./components.js";

@@ -1,4 +1,4 @@
-import type { UsageTotals } from "@tokencount/shared";
+import type { UsageTotals } from "@gumball/shared";
 import type { Metric } from "./groupView.js";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });

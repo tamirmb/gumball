@@ -11,10 +11,10 @@ One server runs four containers: Caddy (HTTPS), the app, a one-time restore, and
 
 ## First start
 
-On the server, with this repository in `/opt/tokencount`:
+On the server, with this repository in `/opt/gumball`:
 
 ```
-cd /opt/tokencount/deploy
+cd /opt/gumball/deploy
 cp .env.example .env && chmod 600 .env     # then fill it in
 docker compose build                       # or set IMAGE in .env and run: docker compose pull
 docker compose up -d --wait
@@ -38,7 +38,7 @@ The site is away for a few seconds. When the database has to change shape, a cop
 Changes reach the bucket within seconds, and any moment of the last 30 days can be restored. **Test this before launch and every few months.** This restores into a temporary file, checks it, and leaves the live database alone:
 
 ```
-docker compose run --rm restore restore -integrity-check full -o /tmp/check.db /data/tokencount.db
+docker compose run --rm restore restore -integrity-check full -o /tmp/check.db /data/gumball.db
 ```
 
 - **New server:** do the first start again with the same `.env`. An empty server restores the latest backup by itself.
@@ -46,8 +46,8 @@ docker compose run --rm restore restore -integrity-check full -o /tmp/check.db /
 
   ```
   docker compose stop app backup
-  docker compose run --rm restore restore -timestamp 2027-01-15T09:00:00Z -o /data/restored.db /data/tokencount.db
-  docker compose run --rm prepare sh -c 'cd /data && mkdir -p replaced && mv tokencount.db* .tokencount.db* replaced/; mv restored.db tokencount.db'
+  docker compose run --rm restore restore -timestamp 2027-01-15T09:00:00Z -o /data/restored.db /data/gumball.db
+  docker compose run --rm prepare sh -c 'cd /data && mkdir -p replaced && mv gumball.db* .gumball.db* replaced/; mv restored.db gumball.db'
   docker compose up -d --wait
   ```
 

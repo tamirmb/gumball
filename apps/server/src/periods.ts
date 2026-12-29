@@ -1,6 +1,6 @@
 // Turns "this week" into hours and days in a group's timezone. Usage is stored per
 // UTC hour, and an hour belongs to the local day in which it starts.
-import type { Period } from "@tokencount/shared";
+import type { Period } from "@gumball/shared";
 
 const HOUR_IN_MILLISECONDS = 3_600_000;
 const DAY_IN_MILLISECONDS = 24 * HOUR_IN_MILLISECONDS;

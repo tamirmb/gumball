@@ -1,7 +1,7 @@
 // Everything the collector sends over the network goes through this file.
-import type { CollectorStatus, LinkedDevice, UploadResult, UsageUpload } from "@tokencount/shared";
+import type { CollectorStatus, LinkedDevice, UploadResult, UsageUpload } from "@gumball/shared";
 
-const CLIENT_ID = "tokencount-collector";
+const CLIENT_ID = "gumball-collector";
 const REQUEST_TIMEOUT_IN_MILLISECONDS = 30_000;
 
 export class ServerError extends Error {
@@ -11,7 +11,7 @@ export class ServerError extends Error {
   ) {
     super(
       status === 401
-        ? "The server no longer recognizes this device. Run: tokencount logout, then log in again."
+        ? "The server no longer recognizes this device. Run: gumball logout, then log in again."
         : `The server answered with ${status} (${code})`,
     );
   }
