@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Uploads your Claude Code token counts to a Gumball leaderboard",
   "homepage": "https://gumball.sh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tamirmb/gumball.git",
+    "directory": "packages/collector"
+  },
   "type": "module",
   "bin": {
     "gumball": "./dist/cli.js"

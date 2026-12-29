@@ -42,3 +42,7 @@ See `deploy/README.md`.
 4. For local use, put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_HOSTED_DOMAIN` in `apps/server/.env.development`. Never commit this file.
 
 Production settings are listed in `deploy/.env.example`.
+
+## License
+
+MIT, see `LICENSE`. The provider logos in `apps/web/src/providers.ts` belong to their owners.
