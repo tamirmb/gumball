@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Empty, ErrorMessage, Loading, Section, Table, Tag } from "./components.js";
 import { useFeedback } from "./feedback.js";
+import { InviteCodeForm } from "./InvitePage.js";
 import { Layout } from "./Layout.js";
 import { ROLE_NAMES } from "./People.js";
 import { describeError, useChange, useMe, useSession } from "./queries.js";
@@ -21,7 +22,7 @@ function MyGroups({ orgs }: { orgs: Me["orgs"] }) {
   if (orgs.length === 0) {
     return (
       <Empty title="You are not in a group yet">
-        <p>Open an invite link from someone in a group to join it.</p>
+        <p>Ask someone who manages a group for its invite code or link.</p>
       </Empty>
     );
   }
@@ -81,6 +82,9 @@ export function GroupsPage() {
         {me.isError && <ErrorMessage>Your groups could not be loaded. Reload to try again.</ErrorMessage>}
         {me.data && <MyGroups orgs={me.data.orgs} />}
       </section>
+      <Section title="Join with a code">
+        <InviteCodeForm />
+      </Section>
       {me.data && <JoinableGroups orgs={me.data.joinableOrgs} />}
     </Layout>
   );

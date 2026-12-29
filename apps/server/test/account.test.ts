@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { cleanUp } from "../src/cleanUp.js";
 import { openDatabase } from "../src/db/database.js";
-import { devices, invites, orgs, session, usageBuckets, user } from "../src/db/schema.js";
+import { devices, inviteCodes, orgs, session, usageBuckets, user } from "../src/db/schema.js";
 import { database, linkDevice, send, signIn, startLogin, status } from "./helpers.js";
 
 const bucket = {
@@ -30,8 +30,8 @@ async function setUp() {
   const sam = await signIn("sam");
   const alex = await signIn("alex");
   const { id: orgId } = await call<{ id: string }>(sam, "POST", "/orgs", { name: "Acme" });
-  const { token } = await call<{ token: string }>(sam, "POST", `/orgs/${orgId}/invites`, {});
-  await call(alex, "POST", "/invites/accept", { token });
+  const { code } = await call<{ code: string }>(sam, "PUT", `/orgs/${orgId}/invite`);
+  await call(alex, "POST", "/invites/accept", { code });
   return { sam, alex, orgId };
 }
 
@@ -67,7 +67,7 @@ test("deleting an account erases it, but never leaves a group without an owner",
   expect(await call<unknown[]>(sam, "GET", `/orgs/${orgId}/members`)).toHaveLength(1);
   // Sam is now the only one left, so the group goes too.
   expect((await remove(sam, "SAM@example.com")).status).toBe(204);
-  for (const table of [user, session, devices, usageBuckets, orgs, invites]) {
+  for (const table of [user, session, devices, usageBuckets, orgs, inviteCodes]) {
     expect(database.select().from(table).all()).toEqual([]);
   }
   expect((await status(linked.deviceToken)).status).toBe(401);
@@ -93,7 +93,7 @@ test("the daily clean-up removes only what has expired", async () => {
   const { sam } = await setUp();
   await startLogin();
   cleanUp(database);
-  expect(database.select().from(invites).all()).toHaveLength(1);
+  expect(database.select().from(inviteCodes).all()).toHaveLength(1);
   expect(database.select().from(session).all()).toHaveLength(2);
 
   const [fresh, old] = [3, 2].map((number) => `${database.$client.name}-before-migration-${number}`) as [string, string];
@@ -104,7 +104,7 @@ test("the daily clean-up removes only what has expired", async () => {
 
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 90 * 86_400_000 });
   cleanUp(database);
-  expect(database.select().from(invites).all()).toEqual([]);
+  expect(database.select().from(inviteCodes).all()).toEqual([]);
   expect(database.select().from(session).all()).toEqual([]);
   expect(database.select().from(user).where(eq(user.name, "sam")).all()).toHaveLength(1);
   expect((await send("GET", "/api/v1/me", undefined, { Cookie: sam })).status).toBe(401);
@@ -112,17 +112,16 @@ test("the daily clean-up removes only what has expired", async () => {
 
 test("a copy is saved before an existing database is migrated", () => {
   const path = database.$client.name;
-  const snapshots = () => [0, 1, 2, 3, 4, 5, 6].filter((count) => existsSync(`${path}-before-migration-${count}`));
+  const snapshots = () => [0, 1, 2, 3, 4, 5, 6, 7].filter((count) => existsSync(`${path}-before-migration-${count}`));
   expect(snapshots()).toEqual([]);
   // Undo the last migration, so this looks like a database from the version before it.
   database.$client.exec(`
     DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
-    ALTER TABLE orgs DROP COLUMN anonymizes_people;
-    CREATE TABLE groups (id text PRIMARY KEY, org_id text NOT NULL, parent_id text, anonymizes_people integer NOT NULL);
-    CREATE TABLE group_members (org_id text NOT NULL, group_id text NOT NULL, user_id text NOT NULL);
+    DROP TABLE invite_codes;
+    CREATE TABLE invites (id text PRIMARY KEY);
   `);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([6]);
+  expect(snapshots()).toEqual([7]);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([6]);
+  expect(snapshots()).toEqual([7]);
 });

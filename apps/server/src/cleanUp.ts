@@ -1,9 +1,9 @@
 // The daily job. Removes what has expired, and is safe to run at any time.
 import { readdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { lt, lte, or } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { SNAPSHOT_SUFFIX, type AppDatabase } from "./db/database.js";
-import { deviceCode, invites, session, verification } from "./db/schema.js";
+import { deviceCode, inviteCodes, session, verification } from "./db/schema.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
 /** Snapshots hold deleted data, so they are kept no longer than backups. */
@@ -14,7 +14,7 @@ export function cleanUp(database: AppDatabase): void {
   database.delete(session).where(lt(session.expiresAt, now)).run();
   database.delete(verification).where(lt(verification.expiresAt, now)).run();
   database.delete(deviceCode).where(lt(deviceCode.expiresAt, now)).run();
-  database.delete(invites).where(or(lt(invites.expiresAt, now), lte(invites.remainingUses, 0))).run();
+  database.delete(inviteCodes).where(lt(inviteCodes.expiresAt, now)).run();
 
   const databasePath = database.$client.name;
   for (const name of readdirSync(dirname(databasePath))) {

@@ -103,19 +103,15 @@ export const orgMembers = sqliteTable(
   ],
 );
 
-export const invites = sqliteTable(
-  "invites",
-  {
-    id: text("id").primaryKey(),
-    orgId: text("org_id")
-      .notNull()
-      .references(() => orgs.id, { onDelete: "cascade" }),
-    tokenHash: text("token_hash").notNull().unique(),
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-    remainingUses: integer("remaining_uses").notNull(),
-  },
-  (table) => [index("invites_org_id_idx").on(table.orgId)],
-);
+/** At most one per org. A new code replaces the old one, which then never works again. */
+export const inviteCodes = sqliteTable("invite_codes", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => orgs.id, { onDelete: "cascade" }),
+  /** Readable, so managers can look it up again. In upper case, without the dash. */
+  code: text("code").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+});
 
 /** The owner's consent for one org to see one device's usage. */
 export const deviceShares = sqliteTable(

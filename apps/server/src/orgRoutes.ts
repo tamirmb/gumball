@@ -28,7 +28,7 @@ const usageQuery = z.union([
   z.strictObject({ period: z.enum(PERIODS), model: label, app: label }),
   z.strictObject({ from: day, to: day, model: label, app: label }).refine(({ from, to }) => from <= to),
 ]);
-const inviteToken = z.strictObject({ token: z.string().min(1).max(200) });
+const inviteCode = z.strictObject({ code: z.string().min(1).max(50) });
 
 export async function readBody<Schema extends z.ZodType>(
   context: { req: { json(): Promise<unknown> } },
@@ -135,36 +135,23 @@ export function createOrgRoutes(
     });
   });
 
-  routes.get("/orgs/:orgId/invites", (context) =>
-    context.json(orgs.listInvites(database, accessFor(context, context.req.param("orgId")))),
+  // Not a GET, because it makes a new code when there is none or it has expired.
+  routes.put("/orgs/:orgId/invite", (context) =>
+    context.json(orgs.ensureInvite(database, accessFor(context, context.req.param("orgId")))),
   );
 
-  routes.post("/orgs/:orgId/invites", async (context) => {
-    const input = await readBody(
-      context,
-      z.strictObject({
-        expiresInDays: z.int().min(1).max(30).default(7),
-        maxUses: z.int().min(1).max(500).default(25),
-      }),
-    );
-    const access = accessFor(context, context.req.param("orgId"));
-    return context.json(orgs.createInvite(database, access, input), 201);
-  });
-
-  routes.delete("/orgs/:orgId/invites/:inviteId", (context) => {
-    const access = accessFor(context, context.req.param("orgId"));
-    orgs.deleteInvite(database, access, context.req.param("inviteId"));
-    return context.body(null, 204);
-  });
+  routes.post("/orgs/:orgId/invite/regenerate", (context) =>
+    context.json(orgs.replaceInvite(database, accessFor(context, context.req.param("orgId")))),
+  );
 
   routes.post("/invites/preview", async (context) => {
-    const { token } = await readBody(context, inviteToken);
-    return context.json(orgs.previewInvite(database, token));
+    const { code } = await readBody(context, inviteCode);
+    return context.json(orgs.previewInvite(database, code));
   });
 
   routes.post("/invites/accept", async (context) => {
-    const { token } = await readBody(context, inviteToken);
-    return context.json(orgs.acceptInvite(database, token, context.get("user").id));
+    const { code } = await readBody(context, inviteCode);
+    return context.json(orgs.acceptInvite(database, code, context.get("user").id));
   });
 
   return routes;

@@ -43,8 +43,8 @@ beforeEach(async () => {
   const people = ["sam", "eli", "vic", "sue"];
   for (const person of people) cookies[person] = await signIn(person);
   orgId = (await call<{ id: string }>("sam", "POST", "/orgs", { name: "Acme" })).id;
-  const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${orgId}/invites`, {});
-  for (const person of people.slice(1)) await call(person, "POST", "/invites/accept", { token });
+  const { code } = await call<{ code: string }>("sam", "PUT", `/orgs/${orgId}/invite`);
+  for (const person of people.slice(1)) await call(person, "POST", "/invites/accept", { code });
   await call("sam", "PATCH", `/orgs/${orgId}/members/${idOf("eli")}`, { role: "admin" });
   for (const person of people) {
     tokens[person] = (await linkDevice(cookies[person]!, [{ orgId, includeHistory: true }])).deviceToken;
@@ -193,8 +193,8 @@ describe("sharing", () => {
   test("sharing with one top-level group shows nothing to another", async () => {
     await use("vic");
     const other = (await call<{ id: string }>("sam", "POST", "/orgs", { name: "Friends" })).id;
-    const { token } = await call<{ token: string }>("sam", "POST", `/orgs/${other}/invites`, {});
-    await call("vic", "POST", "/invites/accept", { token });
+    const { code } = await call<{ code: string }>("sam", "PUT", `/orgs/${other}/invite`);
+    await call("vic", "POST", "/invites/accept", { code });
     const seen = await call<GroupUsage>("sam", "GET", `/orgs/${other}/usage?period=all`);
     expect(seen).toMatchObject({ overview: { memberCount: 2, sharingPeople: 0, usage: { tokens: 0 } }, people: [] });
   });
