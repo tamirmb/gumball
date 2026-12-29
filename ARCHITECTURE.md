@@ -42,7 +42,8 @@ deploy/              Compose file, Caddyfile, Litestream config
 
 ### Commands
 
-- `login`: link this machine to an account
+- `setup`: `login` if needed, then `sync`, then `install-hook`, or `install-schedule` where hooks are blocked. Safe to run again.
+- `login`: link this machine to an account. The server is `https://gumball.sh` unless `--server` says otherwise.
 - `sync`: upload new totals (`--dry-run` sends nothing and shows a summary; `--dry-run --json` prints the exact payload)
 - `status`: account, last sync, pending totals
 - `install-hook` and `uninstall-hook`, `install-schedule` and `uninstall-schedule`
@@ -50,7 +51,11 @@ deploy/              Compose file, Caddyfile, Litestream config
 
 ### Installing
 
-The site serves the collector as an npm package at `/collector.tgz`, so no package registry is involved. Running the same `npm install -g` again updates it.
+The collector is the npm package `gumball-sh`, whose command is `gumball`. `npx gumball-sh setup` or `bunx gumball-sh setup` is all most people run. The site also serves it at `/collector.tgz`, which needs no registry.
+
+npx and bunx run packages from a cache that can disappear, so the hook and the schedule never point there. `setup`, `install-hook` and `install-schedule` copy the program, which is a single file, to `gumball.mjs` in the user's config directory and run that copy. They always replace it. Any other command replaces it only when it is itself a newer version. The copy never downloads anything, so an update always starts with the person: `npx gumball-sh@latest setup`. The copy stays after `logout` and `uninstall-hook`, because a Claude Code session that is still open may run the old hook once more. Without a login it does nothing.
+
+Background runs use the Node they were installed with. If Bun runs the collector, they use a Node on PATH, or Bun itself if there is none.
 
 ### Reading transcripts
 
@@ -121,7 +126,7 @@ Repeated, late or out-of-order uploads are therefore safe. The device is stored 
 
 - **Reject:** negative counts, thinking tokens above output tokens, hours in the future or before 2025
 - **Accept but show to managers:** hours with more tokens than the responses could hold, or more than one person could use (`unusualUsage.ts`)
-- **Outdated collector:** the API supports old schema versions until they are retired, then answers "upgrade required"
+- **Outdated collector:** the API supports old schema versions until they are retired. Those, and collectors below the minimum in `collectorVersion.ts`, get `426 collector_outdated`. The collector then says how to update, also in `status` after an automatic sync.
 
 ## 5. Data model
 
