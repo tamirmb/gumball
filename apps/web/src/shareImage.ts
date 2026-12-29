@@ -3,7 +3,7 @@
 // The measurements are those of the page in a wide window. See design/brutal.css and design/gumball.css.
 import { formatShare, formatTokens } from "./format.js";
 import type { Part } from "./ModelBreakdown.js";
-import { findProvider } from "./providers.js";
+import { findProvider, pickInk } from "./providers.js";
 
 export interface Highlight {
   label: string;
@@ -26,14 +26,13 @@ const CARD_INSET = RULE + 24;
 /** Where the half ring and the list start, below the heading of the card. */
 const BODY_TOP = CARD_TOP + CARD_INSET + 41;
 const GAUGE = { left: PADDING + CARD_INSET + 6, width: 480, height: 243.6, scale: 1.2 };
-const LIST = { left: PADDING + 576, right: PADDING + 1052, rowHeight: 82 };
+const LIST = { left: PADDING + 576, right: PADDING + 1052, rowHeight: 68 };
 const LOGO_SIZE = 48;
-const DOT_SIZE = 12;
 
 type Context = CanvasRenderingContext2D;
 
 /** Canvas knows nothing of CSS variables, so an element on the page works them out. */
-function readColors(shades: string[]) {
+function readColors() {
   const probe = document.createElement("span");
   document.body.append(probe);
   const read = (name: string) => {
@@ -42,8 +41,7 @@ function readColors(shades: string[]) {
   };
   const colors = {
     paper: read("paper"), panel: read("panel"), ink: read("ink"), muted: read("muted"),
-    edge: read("edge"), shadow: read("shadow"), shade: read("shade"), series: read("series"), dotEdge: read("dot-edge"),
-    shades: new Map(shades.map((shade) => [shade, read(shade)])),
+    edge: read("edge"), shadow: read("shadow"), shade: read("shade"),
   };
   // The first tile, where ink and paper trade places.
   probe.className = "turned";
@@ -86,7 +84,7 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   // A canvas does not wait for fonts, and silently uses another one instead.
   await Promise.all([font(900, 20), font(400, 20), mono(400, 20), mono(500, 20)].map((name) => document.fonts.load(name)));
 
-  const colors = readColors(parts.map(({ shade }) => shade).filter((shade) => shade !== "rank-others"));
+  const colors = readColors();
   const bodyHeight = Math.max(GAUGE.height, parts.length * LIST.rowHeight);
   const cardHeight = BODY_TOP - CARD_TOP + bodyHeight + CARD_INSET;
   const height = Math.ceil(CARD_TOP + cardHeight + PADDING);
@@ -164,16 +162,15 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   place(GAUGE.left, gaugeTop, GAUGE.scale, () => {
     context.strokeStyle = colors.edge;
     context.lineWidth = RULE / GAUGE.scale;
-    parts.forEach(({ shade }, index) => {
+    parts.forEach(({ model, color }, index) => {
       const outline = new Path2D(outlines[index]);
-      const color = colors.shades.get(shade);
-      context.fillStyle = color ?? colors.series;
-      if (color) {
+      context.fillStyle = color;
+      if (model !== undefined) {
         context.fill(outline);
       } else {
         context.save();
         context.clip(outline);
-        context.strokeStyle = colors.dotEdge;
+        context.strokeStyle = colors.edge;
         context.lineWidth = 1;
         drawDotPattern(context, 400, 203);
         context.restore();
@@ -188,14 +185,13 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
 
   // The list
   const listTop = BODY_TOP + (bodyHeight - parts.length * LIST.rowHeight) / 2;
-  parts.forEach(({ name, note, model, tokens, shade }, index) => {
-    const top = listTop + index * LIST.rowHeight + 8;
-    const color = colors.shades.get(shade);
+  parts.forEach(({ name, note, model, tokens, color }, index) => {
+    const top = listTop + index * LIST.rowHeight + (LIST.rowHeight - LOGO_SIZE) / 2;
     place(LIST.left, top, 1, () => {
-      context.fillStyle = color ?? colors.series;
-      if (color) context.fillRect(0, 0, LOGO_SIZE, LOGO_SIZE);
+      context.fillStyle = color;
+      if (model !== undefined) context.fillRect(0, 0, LOGO_SIZE, LOGO_SIZE);
       else {
-        context.strokeStyle = colors.dotEdge;
+        context.strokeStyle = colors.edge;
         context.lineWidth = 1;
         place(6, 6, 1, () => drawDotPattern(context, LOGO_SIZE - 12, LOGO_SIZE - 12));
       }
@@ -204,8 +200,7 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
       context.strokeRect(1.5, 1.5, LOGO_SIZE - 3, LOGO_SIZE - 3);
     });
     if (model !== undefined) {
-      // Same as .logo in gumball.css.
-      const logoColor = "#000000";
+      const logoColor = pickInk(color);
       const provider = findProvider(model);
       if (provider) {
         place(LIST.left + 11, top + 11, 26 / 24, () => {
@@ -223,17 +218,6 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
     write(note, textLeft, top + 39, { font: font(400, 13), color: colors.muted, maxWidth });
     write(formatTokens(tokens), LIST.right, top + 20, { font: mono(500, 16), color: colors.ink, align: "right" });
     write(formatShare(tokens, total), LIST.right, top + 39, { font: mono(400, 13), color: colors.muted, align: "right" });
-
-    // Like .bar in navy.css, dots are squeezed a little so that a whole number of them fits.
-    const barWidth = (LIST.right - LIST.left) * (tokens / total);
-    const dots = Math.max(1, Math.round(barWidth / DOT_SIZE));
-    const dotWidth = barWidth / dots;
-    context.fillStyle = colors.series;
-    context.strokeStyle = colors.dotEdge;
-    context.lineWidth = 1;
-    for (let dot = 0; dot < dots; dot++) {
-      drawDot(context, LIST.left + (dot + 0.5) * dotWidth, top + 60, Math.min(dotWidth, DOT_SIZE) * 0.4);
-    }
   });
 
   return new Promise((resolve, reject) =>

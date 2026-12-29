@@ -32,11 +32,6 @@
   --kind-2: var(--yellow);
   --kind-3: var(--green);
   --kind-4: var(--red);
-  --rank-1: var(--pink);
-  --rank-2: var(--yellow);
-  --rank-3: var(--green);
-  --rank-4: var(--red);
-  --rank-5: #ffd9f7;
   /* Light pink alone is too faint on white, so each dot has an outline. */
   --dot-edge: light-dark(#000000, #ff90e8);
   --dots: radial-gradient(circle closest-side, var(--pink) 64%, var(--dot-edge) 70% 86%, transparent 94%);
@@ -60,10 +55,6 @@
   --muted: #000000; --tint: #ffd9f7; --shade: light-dark(#000000, #6e6e67);
   --dots: radial-gradient(circle closest-side, var(--yellow) 64%, #000000 70% 86%, transparent 94%); }
 .table tr.me .tag:is(.ok, .warn, .bad) { color: light-dark(#000000, #f4f4f0); }
-.logo, .logo:is(.rank-4, .rank-5) { color: #000000; }
-/* The dots that stand for all other models. */
-.gauge circle { stroke: var(--dot-edge); stroke-width: 1px; }
-.logo.rank-others { background: radial-gradient(circle closest-side, var(--series) 46%, var(--dot-edge) 50% 60%, transparent 66%) center / 12px 12px; }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 .term { background: #000000; color: #f4f4f0; }
 .term i { color: var(--pink); } .term b { color: var(--yellow); }

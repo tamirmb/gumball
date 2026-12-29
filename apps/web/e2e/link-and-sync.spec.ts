@@ -77,6 +77,8 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await page.getByText("Show by day").click();
   await expect(page.getByRole("cell", { name: "Opus 5.5" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Opus 5.5 100.0%" })).toBeVisible();
+  // Anthropic's orange.
+  await expect(page.locator(".gauge svg > path")).toHaveCSS("fill", "rgb(217, 119, 87)");
   await expect(page.getByRole("figure").getByRole("listitem")).toContainText("Opus 5.5Anthropic1.2K100.0%");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export image" }).click();
