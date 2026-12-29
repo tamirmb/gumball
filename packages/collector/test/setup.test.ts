@@ -59,7 +59,7 @@ const config = (name: string) => join(directory, "config", name);
 const settings = () => JSON.parse(readFileSync(join(directory, "claude/settings.json"), "utf8"));
 
 /** Places the program where npx would, unless told otherwise. */
-function place(folder = "cache/_npx/123/node_modules/gumball-sh/dist", version = packageJson.version): string {
+function place(folder = "cache/_npx/123/node_modules/gumballs/dist", version = packageJson.version): string {
   const script = join(directory, folder, "cli.js");
   mkdirSync(dirname(script), { recursive: true });
   cpSync(join(built, "package.json"), join(dirname(script), "package.json"));
@@ -99,7 +99,7 @@ test("setup links, uploads and leaves a hook that outlives the npx cache", async
   const { code, output } = await setup(script);
   expect(output).toContain("Uploaded 1 hourly totals");
   expect(output).toContain("Setup is finished");
-  expect(output).toContain("npx gumball-sh status");
+  expect(output).toContain("npx gumballs status");
   expect(code).toBe(0);
 
   const { args } = settings().hooks.Stop[0].hooks[0];
@@ -108,7 +108,7 @@ test("setup links, uploads and leaves a hook that outlives the npx cache", async
   const status = await run(args[0], "status");
   expect(status.code).toBe(0);
   // The copy still knows how the person started the original.
-  expect((await run(args[0], "--help")).output).toContain("Usage: npx gumball-sh <command>");
+  expect((await run(args[0], "--help")).output).toContain("Usage: npx gumballs <command>");
 });
 
 test("setup can run again without a new login, and remembers the server", async () => {
@@ -121,7 +121,7 @@ test("setup can run again without a new login, and remembers the server", async 
   expect(settings().hooks.Stop).toHaveLength(1);
 
   const other = await run(script, "setup", "--server", "https://other.example");
-  expect(other).toMatchObject({ code: 1, output: expect.stringContaining("npx gumball-sh logout") });
+  expect(other).toMatchObject({ code: 1, output: expect.stringContaining("npx gumballs logout") });
 });
 
 test("setup asks for a new approval after the machine was unlinked on the website", async () => {
@@ -171,7 +171,7 @@ test("an outdated collector explains how to update, also in status", async () =>
   await setup(place());
   writeTranscript();
   answers["POST /api/v1/usage"] = [426, { error: "collector_outdated" }];
-  const advice = "too old for the server. Update it with: npx gumball-sh@latest setup";
+  const advice = "too old for the server. Update it with: npx gumballs@latest setup";
   const copy = config("gumball.mjs");
   expect((await run(copy, "sync")).output).toContain(advice);
   await run(copy, "sync", "--automatic");

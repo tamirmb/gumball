@@ -320,7 +320,7 @@ function usagePage() {
     ${section("Groups", table(["Name", ""], 1, [{ cells: ['<button type="button" class="linkish" data-group="acme">Acme</button>', button("Leave Acme", 'data-ask="leave" data-name="Acme"', "sm")] }, { cells: ["Acme Research", button("Join Acme Research", 'data-toast="You joined Acme Research"', "sm")] }]))}`);
 }
 
-const SETUP = ["npx gumball-sh setup"];
+const SETUP = ["npx gumballs setup"];
 /** Each screen of the app: its name in the picker, its address, how it is drawn, and what is different from the prototype. */
 const SCREENS = {
   "sign-in": ["Sign in", "/", () => gate(`<h1>Sign in</h1><p>See how your group uses Claude Code.</p>${button("Continue with Google", 'data-go="usage" style="width:100%"', "primary")}`), "The form sits in a raised panel, with one main button on the page."],

@@ -1,7 +1,7 @@
 // How the person started this program, so that messages name a command that works
 // for them. Someone who used npx or bunx has no "gumball" command of their own.
 
-export const PACKAGE = "gumball-sh";
+export const PACKAGE = "gumballs";
 
 let command = "gumball";
 
@@ -19,7 +19,7 @@ export function setCommand(value: string): void {
 
 export const currentCommand = () => command;
 
-/** Writes out a command the person can run, such as "npx gumball-sh status". */
+/** Writes out a command the person can run, such as "npx gumballs status". */
 export const gumball = (rest: string) => `${command} ${rest}`;
 
 /** Asks for the latest version by name, because npx and bunx may otherwise reuse the old one. */

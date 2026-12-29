@@ -6,21 +6,21 @@ import { describeRejections } from "../src/rejections.js";
 afterEach(() => setCommand("gumball"));
 
 test.each([
-  ["/home/sam/.npm/_npx/1a2b/node_modules/.bin/gumball", undefined, "npx gumball-sh"],
-  ["C:\\Users\\sam\\npm-cache\\_npx\\1a2b\\node_modules\\gumball-sh\\dist\\cli.js", undefined, "npx gumball-sh"],
-  ["/work/node_modules/.bin/gumball", "exec", "npx gumball-sh"],
-  ["/tmp/bunx-501-gumball-sh@latest/node_modules/.bin/gumball", undefined, "bunx gumball-sh"],
-  ["/home/sam/.bun/install/cache/.bunx-501/gumball-sh@latest/node_modules/.bin/gumball", "exec", "bunx gumball-sh"],
+  ["/home/sam/.npm/_npx/1a2b/node_modules/.bin/gumball", undefined, "npx gumballs"],
+  ["C:\\Users\\sam\\npm-cache\\_npx\\1a2b\\node_modules\\gumballs\\dist\\cli.js", undefined, "npx gumballs"],
+  ["/work/node_modules/.bin/gumball", "exec", "npx gumballs"],
+  ["/tmp/bunx-501-gumballs@latest/node_modules/.bin/gumball", undefined, "bunx gumballs"],
+  ["/home/sam/.bun/install/cache/.bunx-501/gumballs@latest/node_modules/.bin/gumball", "exec", "bunx gumballs"],
   ["/opt/homebrew/bin/gumball", undefined, "gumball"],
 ])("recognizes how %s was started", (script, npmCommand, expected) => {
   expect(detectCommand(script, npmCommand)).toBe(expected);
 });
 
 test("messages name a command that works for the person", () => {
-  expect(describeUpdate()).toContain("npm install -g gumball-sh@latest");
-  setCommand("bunx gumball-sh");
-  expect(gumball("status")).toBe("bunx gumball-sh status");
-  expect(describeUpdate()).toBe("bunx gumball-sh@latest setup");
+  expect(describeUpdate()).toContain("npm install -g gumballs@latest");
+  setCommand("bunx gumballs");
+  expect(gumball("status")).toBe("bunx gumballs status");
+  expect(describeUpdate()).toBe("bunx gumballs@latest setup");
 });
 
 test("refused uploads are explained by reason, including unknown ones", () => {

@@ -28,7 +28,7 @@ function Usage({ days, hasDevices }: { days: number; hasDevices: boolean }) {
   if (rows.length === 0) {
     return hasDevices ? (
       <Empty title="No usage in this period">
-        <p>Try a longer period, or run <code>npx gumball-sh status</code> on a computer you linked.</p>
+        <p>Try a longer period, or run <code>npx gumballs status</code> on a computer you linked.</p>
       </Empty>
     ) : (
       <Empty title="The machine is empty">
@@ -169,7 +169,7 @@ function Setup() {
       <AgentPrompt />
       <p className="prose">
         Only token counts are sent, never prompts, code or file names. To see exactly what would be sent, run{" "}
-        <code>npx gumball-sh sync --dry-run --json</code>.
+        <code>npx gumballs sync --dry-run --json</code>.
       </p>
     </Section>
   );

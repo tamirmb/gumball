@@ -5,7 +5,7 @@ import { CopyButton } from "./feedback.js";
 /** The collector connects to the public site by itself. Any other site has to be named. */
 function setupWith(runner: "npx" | "bunx"): string {
   const { origin } = window.location;
-  return `${runner} gumball-sh setup${origin === DEFAULT_SERVER ? "" : ` --server ${origin}`}`;
+  return `${runner} gumballs setup${origin === DEFAULT_SERVER ? "" : ` --server ${origin}`}`;
 }
 
 const describeForAgent = () => `Set up Gumball on this computer, so that my Claude Code usage is counted.

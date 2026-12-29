@@ -12,7 +12,7 @@ pnpm dev                                                # then open http://local
 pnpm gumball setup --server http://localhost:5173       # in a second terminal
 ```
 
-Locally, use `pnpm gumball` wherever the site says `npx gumball-sh`.
+Locally, use `pnpm gumball` wherever the site says `npx gumballs`.
 
 `setup` links this machine, uploads your usage and turns on automatic sync. To do these one at a time, use `login`, `sync` and `install-hook`.
 

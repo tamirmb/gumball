@@ -1,12 +1,12 @@
-# gumball-sh
+# gumballs
 
 Uploads your Claude Code token counts to [Gumball](https://gumball.sh), so you can see your usage and compare it with others.
 
 ```
-npx gumball-sh setup
+npx gumballs setup
 ```
 
-or `bunx gumball-sh setup`. Needs Node.js 22.13 or later.
+or `bunx gumballs setup`. Needs Node.js 22.13 or later.
 
 This opens your browser to approve the login, uploads the usage still on your computer, and adds a hook to your Claude Code settings that keeps it up to date. You can run it again at any time.
 
@@ -17,7 +17,7 @@ Totals per hour, session, model and app: token counts, and the number of respons
 To see exactly what would be sent, without sending anything:
 
 ```
-npx gumball-sh sync --dry-run --json
+npx gumballs sync --dry-run --json
 ```
 
 ## Commands
@@ -31,12 +31,12 @@ npx gumball-sh sync --dry-run --json
 | `uninstall-hook`, `uninstall-schedule` | Turn automatic sync off |
 | `logout` | Unlinks this machine |
 
-`npx gumball-sh --help` lists every command and option. With `npm install -g gumball-sh`, the command is `gumball`.
+`npx gumballs --help` lists every command and option. With `npm install -g gumballs`, the command is `gumball`.
 
 ## Updating
 
 ```
-npx gumball-sh@latest setup
+npx gumballs@latest setup
 ```
 
 Automatic sync runs a copy of this program in `~/.config/gumball` (on Windows, `%APPDATA%\gumball`). The copy never updates itself.
@@ -44,9 +44,9 @@ Automatic sync runs a copy of this program in `~/.config/gumball` (on Windows, `
 ## Removing
 
 ```
-npx gumball-sh uninstall-hook
-npx gumball-sh uninstall-schedule
-npx gumball-sh logout
+npx gumballs uninstall-hook
+npx gumballs uninstall-schedule
+npx gumballs logout
 ```
 
 Then restart Claude Code and delete `~/.config/gumball`.
