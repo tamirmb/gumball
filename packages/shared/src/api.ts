@@ -169,3 +169,43 @@ export interface GroupUsage {
   overview: GroupOverview | null;
   unusualHours: UnusualHour[];
 }
+
+/** Public handles are lower case. */
+export const PUBLIC_HANDLE = { pattern: "[a-z0-9]+([-_][a-z0-9]+)*", minLength: 3, maxLength: 20 };
+
+/** Periods of the public leaderboard, all in UTC. */
+export const PUBLIC_PERIODS = ["today", "week", "month", "all"] as const satisfies readonly Period[];
+export type PublicPeriod = (typeof PUBLIC_PERIODS)[number];
+
+/** Everything the public may know about someone. Think twice before adding to it. */
+export interface PublicRank {
+  rank: number;
+  handle: string;
+  /** API-equivalent US dollars, without usage that has no known price. Null when none of it has one. */
+  cost: number | null;
+  tokens: number;
+  activeDays: number;
+  /** True for the viewer's own row, when signed in. */
+  isMe: boolean;
+}
+
+export interface PublicLeaderboard {
+  rows: PublicRank[];
+  page: number;
+  pageCount: number;
+  /** The viewer's own row, on whatever page it is. */
+  me: PublicRank | null;
+}
+
+/** When a device starts to count publicly. "unchanged" is only for devices that already count. */
+export type PublicStart = "unchanged" | "now" | "30days";
+
+/** What someone chose for the public leaderboard. Only they can see this. */
+export interface PublicProfile {
+  handle: string;
+  /** False for someone hidden who has left. */
+  isJoined: boolean;
+  /** Hidden by a moderator. */
+  isHidden: boolean;
+  devices: { deviceId: string; sharedSince: string }[];
+}

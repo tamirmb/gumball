@@ -112,17 +112,17 @@ test("the daily clean-up removes only what has expired", async () => {
 
 test("a copy is saved before an existing database is migrated", () => {
   const path = database.$client.name;
-  const snapshots = () => [0, 1, 2, 3, 4, 5, 6].filter((count) => existsSync(`${path}-before-migration-${count}`));
+  const snapshots = () => [0, 1, 2, 3, 4, 5, 6, 7].filter((count) => existsSync(`${path}-before-migration-${count}`));
   expect(snapshots()).toEqual([]);
   // Undo the last migration, so this looks like a database from the version before it.
   database.$client.exec(`
     DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
-    ALTER TABLE orgs DROP COLUMN anonymizes_people;
-    CREATE TABLE groups (id text PRIMARY KEY, org_id text NOT NULL, parent_id text, anonymizes_people integer NOT NULL);
-    CREATE TABLE group_members (org_id text NOT NULL, group_id text NOT NULL, user_id text NOT NULL);
+    DROP TABLE public_daily_usage;
+    DROP TABLE public_devices;
+    DROP TABLE public_profiles;
   `);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([6]);
+  expect(snapshots()).toEqual([7]);
   openDatabase(path).$client.close();
-  expect(snapshots()).toEqual([6]);
+  expect(snapshots()).toEqual([7]);
 });

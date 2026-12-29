@@ -1,4 +1,6 @@
 import {
+  PUBLIC_HANDLE,
+  PUBLIC_PERIODS,
   usageUploadSchema,
   type CollectorStatus,
   type LinkedDevice,
@@ -26,6 +28,12 @@ import {
 } from "./devices.js";
 import { forbidden, RequestError } from "./errors.js";
 import { createOrgRoutes, readBody, type UserEnvironment } from "./orgRoutes.js";
+import {
+  describePublicProfile,
+  leavePublicLeaderboard,
+  listPublicLeaderboard,
+  savePublicProfile,
+} from "./publicLeaderboard.js";
 import { listHourlyUsage, storeUsage } from "./usage.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
@@ -43,6 +51,24 @@ const deviceApproval = z.strictObject({
 });
 
 const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
+
+const publicQuery = z.strictObject({
+  period: z.enum(PUBLIC_PERIODS).default("month"),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+
+const publicProfile = z.strictObject({
+  handle: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(PUBLIC_HANDLE.minLength)
+    .max(PUBLIC_HANDLE.maxLength)
+    .regex(new RegExp(`^${PUBLIC_HANDLE.pattern}$`)),
+  devices: z
+    .array(z.strictObject({ id: z.string().min(1).max(100), start: z.enum(["unchanged", "now", "30days"]) }))
+    .max(100),
+});
 
 export interface AppConfig {
   baseUrl: string;
@@ -181,6 +207,28 @@ export function createApp(database: AppDatabase, auth: Auth, config: AppConfig) 
     const me = context.get("user");
     if (email.toLowerCase() !== me.email.toLowerCase()) throw new RequestError(400, "invalid_request");
     deleteAccount(database, me.id);
+    return context.body(null, 204);
+  });
+
+  // The only report that needs no sign-in.
+  app.get("/api/v1/public/leaderboard", async (context) => {
+    const query = publicQuery.safeParse(context.req.query());
+    if (!query.success) return context.json({ error: "invalid_request" }, 400);
+    const session = await auth.api.getSession({ headers: context.req.raw.headers });
+    return context.json(listPublicLeaderboard(database, query.data, session?.user.id));
+  });
+
+  app.get("/api/v1/me/public-profile", requireUser, (context) =>
+    context.json(describePublicProfile(database, context.get("user").id)),
+  );
+
+  app.put("/api/v1/me/public-profile", requireUser, async (context) => {
+    savePublicProfile(database, context.get("user").id, await readBody(context, publicProfile));
+    return context.body(null, 204);
+  });
+
+  app.delete("/api/v1/me/public-profile", requireUser, (context) => {
+    leavePublicLeaderboard(database, context.get("user").id);
     return context.body(null, 204);
   });
 
