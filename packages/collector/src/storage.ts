@@ -23,7 +23,7 @@ export type PreviousLogin = Pick<Login, "serverUrl" | "accountEmail" | "uploadSi
 /** Bucket identity mapped to a fingerprint of its contents. */
 export type UploadedBuckets = Record<string, string>;
 
-function configDirectory(): string {
+export function configDirectory(): string {
   if (process.env.GUMBALL_CONFIG_DIR) return process.env.GUMBALL_CONFIG_DIR;
   const base =
     process.platform === "win32"
@@ -32,7 +32,7 @@ function configDirectory(): string {
   return join(base, "gumball");
 }
 
-async function readJson<T>(name: string): Promise<T | undefined> {
+export async function readJson<T>(name: string): Promise<T | undefined> {
   try {
     return JSON.parse(await readFile(join(configDirectory(), name), "utf8")) as T;
   } catch (error) {
@@ -42,7 +42,7 @@ async function readJson<T>(name: string): Promise<T | undefined> {
 }
 
 /** Writes to a temporary file first, so an interrupted run cannot leave half a file. */
-async function writeJson(name: string, value: unknown): Promise<void> {
+export async function writeJson(name: string, value: unknown): Promise<void> {
   const path = join(configDirectory(), name);
   const temporaryPath = `${path}.${process.pid}.tmp`;
   await mkdir(configDirectory(), { recursive: true, mode: 0o700 });
@@ -73,6 +73,8 @@ export interface AutomaticSync {
   error?: string;
 }
 export const loadAutomaticSync = () => readJson<AutomaticSync>("automatic-sync.json");
+/** After a problem was solved by hand, so that status stops reporting it. */
+export const forgetAutomaticSync = () => remove("automatic-sync.json");
 export const saveAutomaticSync = (sync: AutomaticSync) => writeJson("automatic-sync.json", sync);
 
 export async function saveLogin(login: Login): Promise<void> {

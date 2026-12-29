@@ -1,19 +1,23 @@
 // Everything the collector sends over the network goes through this file.
 import type { CollectorStatus, LinkedDevice, UploadResult, UsageUpload } from "@gumball/shared";
+import { describeUpdate, gumball } from "./invocation.js";
 
 const CLIENT_ID = "gumball-collector";
 const REQUEST_TIMEOUT_IN_MILLISECONDS = 30_000;
+
+function describeFailure(status: number, code: string): string {
+  if (code === "collector_outdated") return `This version of Gumball is too old for the server. Update it with: ${describeUpdate()}`;
+  if (code === "rate_limited") return "The server asked this machine to slow down. Try again in a few minutes.";
+  if (status === 401) return `The server no longer recognizes this device. Link it again with: ${gumball("setup")}`;
+  return `The server answered with ${status} (${code})`;
+}
 
 export class ServerError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
   ) {
-    super(
-      status === 401
-        ? "The server no longer recognizes this device. Run: gumball logout, then log in again."
-        : `The server answered with ${status} (${code})`,
-    );
+    super(describeFailure(status, code));
   }
 }
 
@@ -90,7 +94,7 @@ export async function waitForApproval(
         continue;
       }
       if (error.code === "access_denied") throw new Error("The login was denied.");
-      if (error.code === "expired_token") throw new Error("The login code expired. Run login again.");
+      if (error.code === "expired_token") throw new Error("The login code expired. Please try again.");
       throw error;
     }
   }
