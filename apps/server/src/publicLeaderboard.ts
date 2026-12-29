@@ -8,15 +8,13 @@ import {
   type PublicRank,
   type PublicStart,
 } from "@gumball/shared";
-import { and, eq, gte, isNotNull, isNull, sql, sum } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { AppDatabase } from "./db/database.js";
 import { devices, publicDailyUsage, publicDevices, publicProfiles } from "./db/schema.js";
 import { sharedSince } from "./devices.js";
 import { notFound, RequestError } from "./errors.js";
-import { startOfPeriod } from "./periods.js";
 import { costOf } from "./pricing.js";
-import { refreshPublicUsage } from "./publicUsage.js";
+import { forgetPublicUsage, loadPublicUsage, refreshPublicUsage } from "./publicUsage.js";
 
 const PEOPLE_PER_PAGE = 50;
 
@@ -47,37 +45,8 @@ export function listPublicLeaderboard(
 }
 
 function rankEveryone(database: AppDatabase, period: PublicPeriod) {
-  const firstDay = startOfPeriod(period, "UTC", new Date())?.toISOString().slice(0, 10);
-  const isInPeriod = firstDay === undefined ? undefined : gte(publicDailyUsage.day, firstDay);
-  const total = (column: SQLiteColumn) => sum(column).mapWith(Number);
-  const usage = database
-    .select({
-      userId: publicDailyUsage.userId,
-      model: publicDailyUsage.model,
-      speed: publicDailyUsage.speed,
-      inputTokens: total(publicDailyUsage.inputTokens),
-      outputTokens: total(publicDailyUsage.outputTokens),
-      cacheReadTokens: total(publicDailyUsage.cacheReadTokens),
-      cacheWrite5mTokens: total(publicDailyUsage.cacheWrite5mTokens),
-      cacheWrite1hTokens: total(publicDailyUsage.cacheWrite1hTokens),
-      webSearchCount: total(publicDailyUsage.webSearchCount),
-    })
-    .from(publicDailyUsage)
-    .where(isInPeriod)
-    .groupBy(publicDailyUsage.userId, publicDailyUsage.model, publicDailyUsage.speed)
-    .all();
-  const activeDays = new Map(
-    database
-      .select({
-        userId: publicDailyUsage.userId,
-        days: sql<number>`count(DISTINCT CASE WHEN ${publicDailyUsage.responseCount} > 0 THEN ${publicDailyUsage.day} END)`,
-      })
-      .from(publicDailyUsage)
-      .where(isInPeriod)
-      .groupBy(publicDailyUsage.userId)
-      .all()
-      .map(({ userId, days }) => [userId, days]),
-  );
+  const { usage, activeDays } = loadPublicUsage(database, period);
+  // Read every time, unlike the sums, so that leaving, renaming and hiding show at once.
   const handles = new Map(
     database
       .select({ userId: publicProfiles.userId, handle: publicProfiles.handle })
@@ -205,6 +174,7 @@ export function leavePublicLeaderboard(database: AppDatabase, userId: string): v
     transaction.delete(publicDevices).where(eq(publicDevices.userId, userId)).run();
     transaction.delete(publicDailyUsage).where(eq(publicDailyUsage.userId, userId)).run();
   });
+  forgetPublicUsage();
 }
 
 // ---- Moderation, only for the command in moderate.ts

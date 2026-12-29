@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { DeviceSummary, PublicLeaderboard, PublicProfile } from "@gumball/shared";
 import { beforeEach, expect, test, vi } from "vitest";
 import { publicDailyUsage, publicDevices, publicProfiles, usageBuckets, user } from "../src/db/schema.js";
-import { refreshPublicUsage } from "../src/publicUsage.js";
+import { forgetPublicUsage, refreshPublicUsage } from "../src/publicUsage.js";
 import { database, linkDevice, send, signIn } from "./helpers.js";
 
 const NOW = Date.parse("2026-12-16T12:30:00Z"); // A Wednesday
@@ -22,6 +22,8 @@ const bucket = (hour: string, changes: Record<string, unknown> = {}) => ({
 async function upload(token: string, buckets: unknown[], parserVersion = 1) {
   const body = { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion, buckets };
   expect((await send("POST", "/api/v1/usage", body, { Authorization: `Bearer ${token}` })).status).toBe(200);
+  // As if a minute had passed.
+  forgetPublicUsage();
 }
 
 const PROFILE = "/api/v1/me/public-profile";
@@ -280,6 +282,20 @@ test("a hidden person stays hidden after renaming, leaving and joining again", a
   expect((await see("", sam.cookie)).rows).toHaveLength(2);
   expect(() => moderate("hide", "nobody")).toThrow(/Nobody has the handle nobody/);
   expect(() => moderate("hide")).toThrow(/Usage/);
+});
+
+test("sums are up to a minute old, but who is listed is always current", async () => {
+  const { cookie, deviceId, deviceToken } = await joinBoard("alex", "alex-1");
+  await see();
+  const body = { schemaVersion: 1, collectorVersion: "0.1.0", parserVersion: 1, buckets: [bucket("2026-12-16T11")] };
+  await send("POST", "/api/v1/usage", body, { Authorization: `Bearer ${deviceToken}` });
+  expect((await see()).rows[0]!.tokens).toBe(MILLION);
+  vi.setSystemTime(NOW + 61_000);
+  expect((await see()).rows[0]!.tokens).toBe(2 * MILLION);
+  await save(cookie, "alex-2", [{ id: deviceId, start: "unchanged" }]);
+  expect((await see()).rows[0]!.handle).toBe("alex-2");
+  moderate("hide", "alex-2");
+  expect((await see()).rows).toEqual([]);
 });
 
 test("the account export includes the public choices", async () => {

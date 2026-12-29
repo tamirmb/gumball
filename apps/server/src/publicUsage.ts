@@ -1,17 +1,74 @@
 // Keeps the daily summaries behind the public leaderboard equal to the stored usage.
-import { and, eq, gte, inArray, lt, sum } from "drizzle-orm";
+import type { PublicPeriod } from "@gumball/shared";
+import { and, eq, gte, inArray, lt, sql, sum } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { AppDatabase } from "./db/database.js";
 import { publicDailyUsage, publicDevices, publicProfiles, usageBuckets } from "./db/schema.js";
+import { startOfPeriod } from "./periods.js";
 import { findProblem } from "./unusualUsage.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
+const MEMORY_IN_MILLISECONDS = 60_000;
 
 /** The database itself, or a transaction on it. */
 type Connection = Pick<AppDatabase, "select" | "insert" | "delete">;
 type DailyUsage = typeof publicDailyUsage.$inferInsert;
 
 const total = (column: SQLiteColumn) => sum(column).mapWith(Number);
+
+type PublicUsage = ReturnType<typeof sumPublicUsage>;
+let remembered: { database: AppDatabase; sums: Map<PublicPeriod, { usage: PublicUsage; expiresAt: number }> } | undefined;
+
+export function forgetPublicUsage(): void {
+  remembered = undefined;
+}
+
+/**
+ * Everyone's sums for a period, up to a minute old. Anyone can open the leaderboard
+ * without signing in, and adding up a year for many people holds up other requests.
+ */
+export function loadPublicUsage(database: AppDatabase, period: PublicPeriod): PublicUsage {
+  if (remembered?.database !== database) remembered = { database, sums: new Map() };
+  const known = remembered.sums.get(period);
+  if (known && known.expiresAt > Date.now()) return known.usage;
+  const usage = sumPublicUsage(database, period);
+  remembered.sums.set(period, { usage, expiresAt: Date.now() + MEMORY_IN_MILLISECONDS });
+  return usage;
+}
+
+function sumPublicUsage(database: AppDatabase, period: PublicPeriod) {
+  const firstDay = startOfPeriod(period, "UTC", new Date())?.toISOString().slice(0, 10);
+  const isInPeriod = firstDay === undefined ? undefined : gte(publicDailyUsage.day, firstDay);
+  const usage = database
+    .select({
+      userId: publicDailyUsage.userId,
+      model: publicDailyUsage.model,
+      speed: publicDailyUsage.speed,
+      inputTokens: total(publicDailyUsage.inputTokens),
+      outputTokens: total(publicDailyUsage.outputTokens),
+      cacheReadTokens: total(publicDailyUsage.cacheReadTokens),
+      cacheWrite5mTokens: total(publicDailyUsage.cacheWrite5mTokens),
+      cacheWrite1hTokens: total(publicDailyUsage.cacheWrite1hTokens),
+      webSearchCount: total(publicDailyUsage.webSearchCount),
+    })
+    .from(publicDailyUsage)
+    .where(isInPeriod)
+    .groupBy(publicDailyUsage.userId, publicDailyUsage.model, publicDailyUsage.speed)
+    .all();
+  const activeDays = new Map(
+    database
+      .select({
+        userId: publicDailyUsage.userId,
+        days: sql<number>`count(DISTINCT CASE WHEN ${publicDailyUsage.responseCount} > 0 THEN ${publicDailyUsage.day} END)`,
+      })
+      .from(publicDailyUsage)
+      .where(isInPeriod)
+      .groupBy(publicDailyUsage.userId)
+      .all()
+      .map(({ userId, days }) => [userId, days]),
+  );
+  return { usage, activeDays };
+}
 
 /**
  * Counts someone's public usage again, for some UTC days or for all of them. Counting
@@ -22,6 +79,8 @@ export function refreshPublicUsage(database: Connection, userId: string, days?: 
   const profile = database.select().from(publicProfiles).where(eq(publicProfiles.userId, userId)).get();
   if (!profile) return;
   if (!days) {
+    // Someone's choices changed. New uploads can wait until the sums are due again.
+    forgetPublicUsage();
     database.delete(publicDailyUsage).where(eq(publicDailyUsage.userId, userId)).run();
     insert(database, countPublicUsage(database, userId));
     return;
