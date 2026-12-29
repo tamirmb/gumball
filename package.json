@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --parallel --filter @gumball/server --filter @gumball/web dev",
-    "gumball": "pnpm --silent --filter @gumball/collector build && node packages/collector/dist/cli.js",
+    "gumball": "pnpm --silent --filter gumballs build && node packages/collector/dist/cli.js",
     "test": "pnpm -r --parallel test",
     "typecheck": "pnpm -r --parallel typecheck",
-    "e2e": "pnpm --filter @gumball/collector build && pnpm --filter @gumball/web e2e"
+    "e2e": "pnpm --filter gumballs build && pnpm --filter @gumball/web e2e"
   }
 }

@@ -15,7 +15,7 @@ const SHARING_OPTIONS: { value: Sharing; label: string }[] = [
 
 function describeError(error: Error): string {
   if (error instanceof RequestError && error.code === "expired_token") {
-    return "This code has expired. Run gumball login again.";
+    return "This code has expired. Start again in your terminal.";
   }
   if (error instanceof RequestError && error.code === "too_many_devices") {
     return "Your account has as many devices as it can hold. Delete one on the My usage page first.";
@@ -24,7 +24,7 @@ function describeError(error: Error): string {
     return "Too many requests. Wait a few minutes, then try again.";
   }
   if (error instanceof RequestError && error.status < 500) {
-    return "This code is not valid, or was already used. Run gumball login again.";
+    return "This code is not valid, or was already used. Start again in your terminal.";
   }
   return "Something went wrong. Please try again.";
 }
@@ -73,7 +73,7 @@ export function DevicePage() {
   return (
     <CenteredPage title="Link a device">
       <p>
-        Only approve this if you just ran <code>gumball login</code> and your terminal shows the same code.
+        Only approve this if you just started linking a computer and your terminal shows the same code.
       </p>
       <TextInput
         aria-label="Login code"

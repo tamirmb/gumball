@@ -9,14 +9,14 @@ Needs Node 22.13 or later and pnpm. No Google credentials required.
 ```
 pnpm install
 pnpm dev                                                # then open http://localhost:5173
-pnpm gumball login --server http://localhost:5173     # in a second terminal
-pnpm gumball sync
-pnpm gumball install-hook                             # optional: sync automatically from now on
+pnpm gumball setup --server http://localhost:5173       # in a second terminal
 ```
 
-Locally, use `pnpm gumball` wherever the site says `gumball`.
+Locally, use `pnpm gumball` wherever the site says `npx gumballs`.
 
-`install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook points at this folder, so run `pnpm gumball uninstall-hook` before moving or deleting it. `pnpm gumball status` shows when it last ran. Where Claude Code hooks are blocked, `install-schedule` syncs every hour instead (macOS and Linux).
+`setup` links this machine, uploads your usage and turns on automatic sync. To do these one at a time, use `login`, `sync` and `install-hook`.
+
+`install-hook` adds a `Stop` and a `SessionEnd` hook to your Claude Code settings and leaves everything else in that file alone. The hook runs a copy of the collector in `~/.config/gumball`, so after changing the collector run `pnpm gumball install-hook` again. `pnpm gumball uninstall-hook` removes the hook. `pnpm gumball status` shows when it last ran. Where Claude Code hooks are blocked, `install-schedule` syncs every hour instead (macOS and Linux).
 
 The sign-in page offers four local test users, so you can try permissions from different sides (use a private window for the second one). The local database is `apps/server/data/dev.db`.
 

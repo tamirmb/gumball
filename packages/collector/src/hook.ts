@@ -1,8 +1,10 @@
 // Automatic sync: adds a hook to Claude Code's settings, and decides what to do
 // when Claude Code runs it.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { chmod, mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { compareVersions } from "@gumball/shared";
 import { loadAutomaticSync, loadLogin, saveAutomaticSync } from "./storage.js";
 import { claudeDirectory } from "./transcripts.js";
 
@@ -10,6 +12,8 @@ import { claudeDirectory } from "./transcripts.js";
 export const HOOK_COMMAND = "run-gumball-hook";
 /** Stop runs after every answer, SessionEnd when a session closes. */
 const EVENTS = ["Stop", "SessionEnd"] as const;
+/** Matches "engines" in package.json. */
+const OLDEST_NODE = "22.13.0";
 const SHORTEST_PAUSE_IN_MILLISECONDS = 5 * 60_000;
 
 interface Handler {
@@ -97,21 +101,33 @@ async function changeSettings(change: (settings: Settings) => Settings): Promise
   return { path, settings: changed };
 }
 
+async function isUsableNode(path: string): Promise<boolean> {
+  const { stdout } = await promisify(execFile)(path, ["--version"], { timeout: 5000 }).catch(() => ({ stdout: "" }));
+  return /^v\d/.test(stdout) && compareVersions(stdout.trim().slice(1), OLDEST_NODE) >= 0;
+}
+
 /**
- * Package managers keep Node in a folder named after its version, which disappears
- * on the next upgrade. Prefer the link on PATH that points there.
+ * Finds the program that runs the hook later. Package managers keep Node in a folder
+ * named after its version, which disappears on the next upgrade, so this prefers the
+ * link on PATH that points there. Bun can put itself on PATH as "node", in a temporary
+ * folder. In that case this looks for a real Node, and otherwise settles for Bun.
  */
 export async function findStableNode(): Promise<string> {
+  const current = await realpath(process.execPath);
+  const isBun = process.versions.bun !== undefined;
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
     if (!directory) continue;
     const candidate = join(directory, process.platform === "win32" ? "node.exe" : "node");
-    if ((await realpath(candidate).catch(() => undefined)) === (await realpath(process.execPath))) return candidate;
+    const target = await realpath(candidate).catch(() => undefined);
+    if (target === undefined) continue;
+    if (isBun ? target !== current && (await isUsableNode(candidate)) : target === current) return candidate;
   }
-  return process.execPath;
+  return isBun ? current : process.execPath;
 }
 
 /** Company settings can block hooks that people add themselves. */
-async function areOwnHooksBlocked(settings: Settings): Promise<boolean> {
+export async function areOwnHooksBlocked(): Promise<boolean> {
+  const { settings } = await readSettings(settingsPath());
   if (settings.disableAllHooks) return true;
   const directory = {
     darwin: "/Library/Application Support/ClaudeCode",
@@ -123,8 +139,8 @@ async function areOwnHooksBlocked(settings: Settings): Promise<boolean> {
 
 export async function installHook(script: string) {
   const node = await findStableNode();
-  const { path, settings } = await changeSettings((current) => withHooks(current, node, script));
-  return { path, isBlocked: await areOwnHooksBlocked(settings) };
+  const { path } = await changeSettings((current) => withHooks(current, node, script));
+  return { path, isBlocked: await areOwnHooksBlocked() };
 }
 
 export const uninstallHook = () => changeSettings(withoutHooks);

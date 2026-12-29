@@ -4,11 +4,12 @@ import { useState } from "react";
 import { request } from "./api.js";
 import { Icon } from "./artwork.js";
 import { Button, Empty, ErrorMessage, Loading, Section, Select, Switch, Table, Tag, Tile } from "./components.js";
-import { CopyButton, useFeedback } from "./feedback.js";
+import { useFeedback } from "./feedback.js";
 import { formatApp, formatCount, formatModel, formatTokens } from "./format.js";
 import { Layout } from "./Layout.js";
 import { ModelBreakdown } from "./ModelBreakdown.js";
 import { describeError, useChange, useDevices, useMe } from "./queries.js";
+import { AgentPrompt, SetupCommand } from "./SetupCommand.js";
 import { groupByDay, groupByModel } from "./usage.js";
 
 const PERIOD_NAMES = { "1": "1 day", "7": "7 days", "30": "30 days", "90": "90 days" };
@@ -27,11 +28,11 @@ function Usage({ days, hasDevices }: { days: number; hasDevices: boolean }) {
   if (rows.length === 0) {
     return hasDevices ? (
       <Empty title="No usage in this period">
-        <p>Try a longer period, or run <code>gumball status</code> on a computer you linked.</p>
+        <p>Try a longer period, or run <code>npx gumballs status</code> on a computer you linked.</p>
       </Empty>
     ) : (
       <Empty title="The machine is empty">
-        <p>Link a computer to start filling it. You need Node.js 22.13 or later.</p>
+        <p>Link a computer to start filling it.</p>
       </Empty>
     );
   }
@@ -160,22 +161,15 @@ function Device({ device, orgs }: { device: DeviceSummary; orgs: Me["orgs"] }) {
 }
 
 function Setup() {
-  const commands = [
-    `npm install -g ${window.location.origin}/collector.tgz`,
-    `gumball login --server ${window.location.origin}`,
-    "gumball sync",
-    "gumball install-hook",
-  ];
   return (
     <Section title="Link this computer" id="devices">
-      <div className="term">
-        <pre>{commands.map((command) => <span key={command}><i>$ </i>{command}{"\n"}</span>)}</pre>
-        <CopyButton isSmall text={commands.join("\n")} />
-      </div>
+      <p className="prose">Run this in a terminal. It links the computer, uploads your usage and keeps it up to date.</p>
+      <SetupCommand />
+      <h3>Or let your coding agent do it</h3>
+      <AgentPrompt />
       <p className="prose">
-        The last command keeps your usage up to date while you use Claude Code. Only token counts are sent, never
-        prompts, code or file names. To see exactly what would be sent, run{" "}
-        <code>gumball sync --dry-run --json</code>.
+        Only token counts are sent, never prompts, code or file names. To see exactly what would be sent, run{" "}
+        <code>npx gumballs sync --dry-run --json</code>.
       </p>
     </Section>
   );

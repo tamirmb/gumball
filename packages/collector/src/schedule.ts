@@ -5,6 +5,7 @@ import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { gumball } from "./invocation.js";
 
 const execute = promisify(execFile);
 const LABEL = "gumball.sync";
@@ -90,7 +91,7 @@ const stopLaunchAgent = () => execute("launchctl", ["bootout", `${launchDomain()
 
 export async function installSchedule(command: string[]): Promise<{ path: string }> {
   const path = jobPath();
-  if (!path) throw new Error("An hourly sync is only available on macOS and Linux. Use gumball install-hook instead.");
+  if (!path) throw new Error(`An hourly sync is only available on macOS and Linux. Use ${gumball("install-hook")} instead.`);
   const environment = Object.fromEntries(
     PASSED_ON.flatMap((name) => (process.env[name] ? [[name, process.env[name]] as const] : [])),
   );
@@ -119,6 +120,8 @@ export async function uninstallSchedule(): Promise<void> {
     await control("systemctl", "--user", "daemon-reload");
   }
 }
+
+export const isScheduleSupported = () => jobPath() !== undefined;
 
 export async function isScheduleInstalled(): Promise<boolean> {
   const path = jobPath();
