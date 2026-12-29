@@ -28,6 +28,11 @@
   --kind-2: light-dark(#e8590c, #e0662e);       /* cache write */
   --kind-3: light-dark(#12907f, #1f9a88);       /* output */
   --kind-4: light-dark(#b8860b, #b98a10);       /* input */
+  /* Models by rank, dark to light. The first three carry --panel on top, the last --ink. */
+  --rank-1: var(--series);
+  --rank-2: color-mix(in oklab, var(--series) 80%, var(--panel));
+  --rank-3: color-mix(in oklab, var(--series) 60%, var(--panel));
+  --rank-4: color-mix(in oklab, var(--series) 40%, var(--panel));
   --hatch: repeating-linear-gradient(-45deg, var(--muted) 0 1.5px, transparent 1.5px 6px);
 
   --font: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -194,14 +199,16 @@ dialog::backdrop { background: light-dark(rgb(0 0 0 / .45), rgb(0 0 0 / .65)); }
 .strip { display: flex; gap: 2px; height: 28px; }
 .strip span { min-width: 3px; }
 .swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--s2); }
-/* A half ring split by model. Each part and its row in the list set --part, a color of the provider, so the list is its legend. */
+/* A half ring split by model. The logo tiles in the list have the same shades, so the list is its legend. */
+.rank-1 { --shade-of-rank: var(--rank-1); } .rank-2 { --shade-of-rank: var(--rank-2); } .rank-3 { --shade-of-rank: var(--rank-3); }
+.rank-4 { --shade-of-rank: var(--rank-4); }
 .models { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5) var(--s7); align-items: center; }
 .gauge { position: relative; width: 100%; max-width: 30rem; margin: 0 auto; }
 .gauge svg { display: block; width: 100%; overflow: visible; }
-.gauge path { fill: var(--part); stroke: var(--edge); stroke-width: 2px; stroke-linejoin: miter; vector-effect: non-scaling-stroke; transition: fill-opacity 60ms linear; }
-.gauge path.is-others { fill: url(#gauge-dots); }
+.gauge path { fill: var(--shade-of-rank); stroke: var(--edge); stroke-width: 2px; stroke-linejoin: miter; vector-effect: non-scaling-stroke; transition: fill-opacity 60ms linear; }
+.gauge path.rank-others { fill: url(#gauge-dots); }
 .gauge path.is-faded { fill-opacity: .25; }
-.gauge circle { fill: #c9c9c2; stroke: var(--edge); stroke-width: 1px; }
+.gauge circle { fill: var(--series); }
 .gauge p { position: absolute; inset: auto 24% 0; text-align: center; pointer-events: none; }
 .gauge p b { display: block; font-size: clamp(1.75rem, 5cqi, 2.75rem); font-weight: 750; line-height: 1; letter-spacing: -.05em; }
 .gauge p span { display: block; margin-top: 6px; font-size: 14px; line-height: 1.3; color: var(--muted); }
@@ -211,8 +218,9 @@ dialog::backdrop { background: light-dark(rgb(0 0 0 / .45), rgb(0 0 0 / .65)); }
 .models li small { display: block; }
 .models li .num { text-align: right; }
 .models li .num b { font-weight: 500; }
-.logo { display: grid; place-items: center; width: 44px; height: 44px; border: var(--rule); background: var(--part); font-size: 24px; font-weight: 750; line-height: 1; }
-.logo.is-others { background: radial-gradient(circle closest-side, var(--part) 46%, var(--edge) 50% 60%, transparent 66%) center / 12px 12px; }
+.logo { display: grid; place-items: center; width: 44px; height: 44px; border: var(--rule); background: var(--shade-of-rank); color: var(--panel); font-size: 24px; font-weight: 750; line-height: 1; }
+.logo.rank-4 { color: var(--ink); }
+.logo.rank-others { background: radial-gradient(circle closest-side, var(--series) 50%, transparent 58%) center / 12px 12px; }
 .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); font-size: 13px; color: var(--muted); }
 .chart .y { display: flex; flex-direction: column; justify-content: space-between; height: 240px; margin: -10px 0; text-align: right; font-variant-numeric: tabular-nums; }
 .chart .plot { position: relative; height: 220px; border-bottom: var(--rule);

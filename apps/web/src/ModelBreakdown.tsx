@@ -1,13 +1,13 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Icon } from "./artwork.js";
 import { Button } from "./components.js";
 import { useFeedback } from "./feedback.js";
 import { formatModel, formatShare, formatTokens } from "./format.js";
-import { findProvider, NEUTRAL_COLOR, pickColors, pickInk } from "./providers.js";
+import { findProvider } from "./providers.js";
 import { downloadFile, drawShareImage, type Highlight } from "./shareImage.js";
 import type { ModelTotal } from "./usage.js";
 
-/** The rest are counted together. */
+/** As many as there are --rank shades. The rest are counted together. */
 const TOP_MODELS = 4;
 const DAY = 86_400_000;
 
@@ -25,11 +25,8 @@ export interface Part {
   name: string;
   note: string;
   tokens: number;
-  color: string;
+  shade: string;
 }
-
-/** The styles in theme.css color a part of the ring and its row in the list with this. */
-const paint = (color: string) => ({ "--part": color }) as CSSProperties;
 
 function Logo({ model }: { model: string }) {
   const provider = findProvider(model);
@@ -42,15 +39,13 @@ function Logo({ model }: { model: string }) {
 }
 
 function splitIntoParts(models: ModelTotal[]): Part[] {
-  const top = models.slice(0, TOP_MODELS);
-  const colors = pickColors(top.map(({ model }) => model));
-  const parts = top.map(({ model, tokens }, index): Part => ({
+  const parts = models.slice(0, TOP_MODELS).map(({ model, tokens }, index): Part => ({
     key: model,
     model,
     name: formatModel(model),
     note: findProvider(model)?.name ?? "Unknown provider",
     tokens,
-    color: colors[index]!,
+    shade: `rank-${index + 1}`,
   }));
   const others = models.slice(TOP_MODELS);
   if (others.length > 0) {
@@ -59,7 +54,7 @@ function splitIntoParts(models: ModelTotal[]): Part[] {
       name: "Every other model",
       note: others.map(({ model }) => formatModel(model)).join(", "),
       tokens: others.reduce((sum, { tokens }) => sum + tokens, 0),
-      color: NEUTRAL_COLOR,
+      shade: "rank-others",
     });
   }
   return parts;
@@ -139,12 +134,11 @@ export function ModelBreakdown({ models, days, highlights }: {
             <pattern id="gauge-dots" width="12" height="12" patternUnits="userSpaceOnUse">
               <circle cx="6" cy="6" r="3" />
             </pattern>
-            {parts.map(({ key, model, color }, index) => (
+            {parts.map(({ key, shade }, index) => (
               <path
                 key={key}
                 d={outlines[index]}
-                className={[model === undefined && "is-others", picked && picked.key !== key && "is-faded"].filter(Boolean).join(" ")}
-                style={paint(color)}
+                className={picked && picked.key !== key ? `${shade} is-faded` : shade}
                 {...pickOnHover(key)}
               />
             ))}
@@ -155,9 +149,9 @@ export function ModelBreakdown({ models, days, highlights }: {
           </p>
         </div>
         <ol>
-          {parts.map(({ key, model, name, note, tokens, color }) => (
-            <li key={key} className={picked?.key === key ? "is-picked" : undefined} style={paint(color)} {...pickOnHover(key)}>
-              <span className={model === undefined ? "logo is-others" : "logo"} style={{ color: pickInk(color) }}>{model !== undefined && <Logo model={model} />}</span>
+          {parts.map(({ key, model, name, note, tokens, shade }) => (
+            <li key={key} className={picked?.key === key ? "is-picked" : undefined} {...pickOnHover(key)}>
+              <span className={`logo ${shade}`}>{model !== undefined && <Logo model={model} />}</span>
               <span><b>{name}</b><small className="muted">{note}</small></span>
               <span className="num"><b>{formatTokens(tokens)}</b><small className="muted">{formatShare(tokens, total)}</small></span>
             </li>

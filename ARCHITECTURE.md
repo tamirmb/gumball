@@ -25,7 +25,7 @@ Browser ---------- HTTPS, Google sign-in ----> app (Hono API + React site)
 
 - **Shared:** TypeScript, pnpm workspaces, Zod, Vitest
 - **Server:** Node 24, Hono, `better-sqlite3`, Drizzle, Better Auth
-- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, `brutal.css`, then `gumball.css`), and `design/gumball.html` shows every part.
+- **Site:** React, Vite, TanStack Router and Query, Playwright. Components and charts are hand-written. Their styles come straight from the design system in `design/` (`theme.css`, `navy.css`, then `brutal.css`), and `design/brutal.html` shows every part.
 - **Collector:** npm CLI on Node 22.13 or later. Bundled into one file with no native modules.
 - **Operations:** Docker Compose, Caddy, Litestream, GitHub Actions
 

@@ -1,9 +1,9 @@
 // Draws "My usage" as a picture for social media: the same parts as the page, in the colors it has right now.
 // It is drawn on a canvas instead of copied from the page, so it looks the same from any window size.
-// The measurements are those of the page in a wide window. See design/brutal.css and design/gumball.css.
+// The measurements are those of the page in a wide window. See design/brutal.css.
 import { formatShare, formatTokens } from "./format.js";
 import type { Part } from "./ModelBreakdown.js";
-import { findProvider, pickInk } from "./providers.js";
+import { findProvider } from "./providers.js";
 
 export interface Highlight {
   label: string;
@@ -32,7 +32,7 @@ const LOGO_SIZE = 48;
 type Context = CanvasRenderingContext2D;
 
 /** Canvas knows nothing of CSS variables, so an element on the page works them out. */
-function readColors() {
+function readColors(shades: string[]) {
   const probe = document.createElement("span");
   document.body.append(probe);
   const read = (name: string) => {
@@ -41,7 +41,8 @@ function readColors() {
   };
   const colors = {
     paper: read("paper"), panel: read("panel"), ink: read("ink"), muted: read("muted"),
-    edge: read("edge"), shadow: read("shadow"), shade: read("shade"),
+    edge: read("edge"), shadow: read("shadow"), shade: read("shade"), series: read("series"),
+    shades: new Map(shades.map((shade) => [shade, read(shade)])),
   };
   // The first tile, where ink and paper trade places.
   probe.className = "turned";
@@ -57,12 +58,10 @@ function shorten(context: Context, text: string, width: number): string {
   return `${text.slice(0, end)}…`;
 }
 
-/** Pale dots need their outline. The stroke is centered on the edge, so callers leave room for it. */
 function drawDot(context: Context, x: number, y: number, radius: number) {
   context.beginPath();
   context.arc(x, y, radius, 0, 2 * Math.PI);
   context.fill();
-  context.stroke();
 }
 
 /** The dots that stand for all other models. */
@@ -84,7 +83,7 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   // A canvas does not wait for fonts, and silently uses another one instead.
   await Promise.all([font(900, 20), font(400, 20), mono(400, 20), mono(500, 20)].map((name) => document.fonts.load(name)));
 
-  const colors = readColors();
+  const colors = readColors(parts.map(({ shade }) => shade).filter((shade) => shade !== "rank-others"));
   const bodyHeight = Math.max(GAUGE.height, parts.length * LIST.rowHeight);
   const cardHeight = BODY_TOP - CARD_TOP + bodyHeight + CARD_INSET;
   const height = Math.ceil(CARD_TOP + cardHeight + PADDING);
@@ -162,16 +161,15 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
   place(GAUGE.left, gaugeTop, GAUGE.scale, () => {
     context.strokeStyle = colors.edge;
     context.lineWidth = RULE / GAUGE.scale;
-    parts.forEach(({ model, color }, index) => {
+    parts.forEach(({ shade }, index) => {
       const outline = new Path2D(outlines[index]);
-      context.fillStyle = color;
-      if (model !== undefined) {
+      const color = colors.shades.get(shade);
+      context.fillStyle = color ?? colors.series;
+      if (color) {
         context.fill(outline);
       } else {
         context.save();
         context.clip(outline);
-        context.strokeStyle = colors.edge;
-        context.lineWidth = 1;
         drawDotPattern(context, 400, 203);
         context.restore();
       }
@@ -185,22 +183,20 @@ export async function drawShareImage({ highlights, parts, outlines, total, perio
 
   // The list
   const listTop = BODY_TOP + (bodyHeight - parts.length * LIST.rowHeight) / 2;
-  parts.forEach(({ name, note, model, tokens, color }, index) => {
+  parts.forEach(({ name, note, model, tokens, shade }, index) => {
     const top = listTop + index * LIST.rowHeight + (LIST.rowHeight - LOGO_SIZE) / 2;
+    const color = colors.shades.get(shade);
     place(LIST.left, top, 1, () => {
-      context.fillStyle = color;
-      if (model !== undefined) context.fillRect(0, 0, LOGO_SIZE, LOGO_SIZE);
-      else {
-        context.strokeStyle = colors.edge;
-        context.lineWidth = 1;
-        place(6, 6, 1, () => drawDotPattern(context, LOGO_SIZE - 12, LOGO_SIZE - 12));
-      }
+      context.fillStyle = color ?? colors.series;
+      if (color) context.fillRect(0, 0, LOGO_SIZE, LOGO_SIZE);
+      else place(6, 6, 1, () => drawDotPattern(context, LOGO_SIZE - 12, LOGO_SIZE - 12));
       context.strokeStyle = colors.edge;
       context.lineWidth = 3;
       context.strokeRect(1.5, 1.5, LOGO_SIZE - 3, LOGO_SIZE - 3);
     });
     if (model !== undefined) {
-      const logoColor = pickInk(color);
+      // Same as .logo in theme.css: the lightest shade needs ink on top.
+      const logoColor = shade === "rank-4" ? colors.ink : colors.panel;
       const provider = findProvider(model);
       if (provider) {
         place(LIST.left + 11, top + 11, 26 / 24, () => {
