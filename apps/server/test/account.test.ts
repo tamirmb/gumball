@@ -112,7 +112,7 @@ test("the daily clean-up removes only what has expired", async () => {
 
 test("a copy is saved before an existing database is migrated", () => {
   const path = database.$client.name;
-  const snapshots = () => [0, 1, 2, 3, 4, 5, 6, 7].filter((count) => existsSync(`${path}-before-migration-${count}`));
+  const snapshots = () => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((count) => existsSync(`${path}-before-migration-${count}`));
   expect(snapshots()).toEqual([]);
   // Undo the last migration, so this looks like a database from the version before it.
   database.$client.exec(`

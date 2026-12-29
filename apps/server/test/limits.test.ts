@@ -64,7 +64,7 @@ test("requests without a valid token or session count for their address only", a
 test("someone guessing invites is stopped even when they change address", async () => {
   startApp({ guessByPerson: two });
   const guess = (cookie: string, address: string) =>
-    send("POST", "/api/v1/invites/preview", { token: "guess" }, { Cookie: cookie, ...from(address) });
+    send("POST", "/api/v1/invites/preview", { code: "guess" }, { Cookie: cookie, ...from(address) });
   const sam = await signIn("sam");
   expect((await guess(sam, "203.0.113.1")).status).toBe(404);
   expect((await guess(sam, "203.0.113.2")).status).toBe(404);
