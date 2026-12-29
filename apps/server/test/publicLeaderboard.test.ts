@@ -291,7 +291,8 @@ test("a hidden person stays hidden after renaming, leaving and joining again", a
   expect((await see("", sam.cookie)).rows).toHaveLength(2);
   expect(() => moderate("hide", "nobody")).toThrow(/Nobody has the handle nobody/);
   expect(() => moderate("hide")).toThrow(/Usage/);
-});
+  // Every moderation command starts its own process, which is slow on a busy machine.
+}, 30_000);
 
 test("sums are up to a minute old, but who is listed is always current", async () => {
   const { cookie, deviceId, deviceToken } = await joinBoard("alex", "alex-1");
