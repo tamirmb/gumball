@@ -23,9 +23,14 @@ export function readPublicView(search: Record<string, unknown>): PublicView {
   return { ...(period && { period }), ...(Number.isInteger(page) && page > 1 && page <= 100_000 && { page }) };
 }
 
-const formatPublicCost = ({ cost }: PublicRank) => (cost === null ? "Unpriced" : formatDollars(cost));
+/** Worded as in groups, so that a cost that leaves something out always says so. */
+function formatPublicCost({ cost, hasUnpricedUsage }: PublicRank): string {
+  if (cost === null) return "Unpriced";
+  return hasUnpricedUsage ? `${formatDollars(cost)} + unpriced` : formatDollars(cost);
+}
 
-function Ranking({ rows }: { rows: PublicRank[] }) {
+/** Also shows the sample on the home page. */
+export function Ranking({ rows }: { rows: PublicRank[] }) {
   const highest = Math.max(...rows.map(({ cost }) => cost ?? 0));
   return (
     <Table

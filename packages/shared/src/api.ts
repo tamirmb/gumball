@@ -187,6 +187,8 @@ export interface PublicRank {
   handle: string;
   /** API-equivalent US dollars, without usage that has no known price. Null when none of it has one. */
   cost: number | null;
+  /** True when some of the usage has no known price, so the real cost is higher. */
+  hasUnpricedUsage: boolean;
   tokens: number;
   activeDays: number;
   /** True for the viewer's own row, when signed in. */

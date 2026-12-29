@@ -53,7 +53,7 @@ export function PrivacyPage() {
         The command-line tool reads Claude Code's transcripts on your computer and uploads hourly totals. Each one
         holds the hour, a session ID, the model, the app and speed used, token counts by type, and the number of
         responses, web searches and web fetches. To see exactly what would be sent,
-        run <code>gumball sync --dry-run --json</code>.
+        run <code>npx gumballs sync --dry-run --json</code>.
       </p>
       <h3>Your groups</h3>
       <p>We store which groups you are in, your role, your nickname, and what you chose to share with each group.</p>

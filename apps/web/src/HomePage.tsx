@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { Icon } from "./artwork.js";
 import { BarList } from "./charts.js";
 import { Note, Tag, Tile } from "./components.js";
-import { Leaderboard } from "./Leaderboard.js";
 import { ModelBreakdown } from "./ModelBreakdown.js";
 import { PublicLayout } from "./PublicLayout.js";
+import { Ranking } from "./PublicLeaderboardPage.js";
 import { SAMPLE_DAYS, SAMPLE_GROUP_APPS, SAMPLE_GROUP_MODELS, SAMPLE_LEADERBOARD, SAMPLE_MODELS } from "./sampleUsage.js";
 import { AgentPrompt, SetupCommand } from "./SetupCommand.js";
 import { SignInActions } from "./SignInPage.js";
@@ -97,7 +97,7 @@ export function HomePage() {
         intro="Join with a handle of your choice. Nobody sees your name or email address, and you can leave whenever you like."
         isSample
       >
-        <Leaderboard usage={SAMPLE_LEADERBOARD} />
+        <Ranking rows={SAMPLE_LEADERBOARD} />
       </Part>
 
       <Part
@@ -142,7 +142,7 @@ export function HomePage() {
           </div>
         </div>
         <p className="after">
-          Check for yourself: <code>gumball sync --dry-run --json</code> prints exactly what would be sent. More in
+          Check for yourself: <code>npx gumballs sync --dry-run --json</code> prints exactly what would be sent. More in
           the <a href="/privacy">privacy policy</a>.
         </p>
       </Part>

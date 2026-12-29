@@ -71,10 +71,10 @@ test("the public sees a handle and totals, and nothing else", async () => {
   await joinBoard("alex", "Night-Owl");
   const anonymous = await see();
   expect(anonymous).toEqual({
-    rows: [{ rank: 1, handle: "night-owl", cost: 4, tokens: MILLION, activeDays: 1, isMe: false }],
+    rows: [{ rank: 1, handle: "night-owl", cost: 4, hasUnpricedUsage: false, tokens: MILLION, activeDays: 1, isMe: false }],
     page: 1, pageCount: 1, me: null,
   });
-  expect(Object.keys(anonymous.rows[0]!).sort()).toEqual(["activeDays", "cost", "handle", "isMe", "rank", "tokens"]);
+  expect(Object.keys(anonymous.rows[0]!).sort()).toEqual(["activeDays", "cost", "handle", "hasUnpricedUsage", "isMe", "rank", "tokens"]);
   const { id } = database.select().from(user).get()!;
   const text = JSON.stringify(anonymous);
   for (const secret of [id, "alex", "example.com", "opus", "secret-session", "work laptop"]) expect(text).not.toContain(secret);
@@ -215,6 +215,15 @@ test("an unlinked device keeps counting, but cannot be added again", async () =>
   expect((await see()).rows).toHaveLength(1);
   expect((await save(cookie, "alex-2", [{ id: deviceId, start: "unchanged" }])).status).toBe(204);
   expect((await save(cookie, "alex-2", [{ id: deviceId, start: "30days" }])).status).toBe(404);
+});
+
+test("a cost says when it leaves out usage without a known price", async () => {
+  await joinBoard("alex", "alex-1", [bucket("2026-12-15T10"), bucket("2026-12-15T10", { model: "claude-next" })]);
+  await joinBoard("sam", "sam-1", [bucket("2026-12-15T10", { model: "claude-next" })]);
+  expect((await see("?period=all")).rows).toMatchObject([
+    { handle: "alex-1", cost: 4, hasUnpricedUsage: true, tokens: 2 * MILLION },
+    { handle: "sam-1", cost: null, hasUnpricedUsage: true, tokens: MILLION },
+  ]);
 });
 
 test("summaries equal a full recount after every kind of change", async () => {

@@ -62,7 +62,9 @@ function rankEveryone(database: AppDatabase, period: PublicPeriod) {
     if (handle === undefined || tokens === 0) return [];
     const costs = rows.map(costOf).filter((cost) => cost !== undefined);
     const cost = costs.length > 0 ? costs.reduce((all, one) => all + one, 0) : null;
-    return [{ userId, handle, cost, tokens, activeDays: activeDays.get(userId) ?? 0 }];
+    // Rows without any tokens, such as failed responses, leave nothing out.
+    const hasUnpricedUsage = rows.some((row) => costOf(row) === undefined && totalTokens(row) > 0);
+    return [{ userId, handle, cost, hasUnpricedUsage, tokens, activeDays: activeDays.get(userId) ?? 0 }];
   });
   type Person = (typeof people)[number];
   const compare = (left: Person, right: Person) => (right.cost ?? 0) - (left.cost ?? 0) || right.tokens - left.tokens;
