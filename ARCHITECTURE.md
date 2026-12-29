@@ -135,9 +135,12 @@ The site only speaks of groups. In the code, a group is an **org**: the boundary
 - **devices:** user, name, hashed token, collector version, last sync, revoked date
 - **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
 - **pending_device_shares:** the choices made while approving a login, until the collector picks it up
+- **public_profiles:** who is on the public leaderboard: user, handle, joined date, hidden date. Someone who leaves while hidden keeps a row, so that joining again does not unhide them.
+- **public_devices:** the devices that count publicly, and since when
+- **public_daily_usage:** what counts publicly per user, UTC day, model and speed, derived from `usage_buckets`
 - **usage_buckets:** the fields in section 4, plus user, device, source and parser version
 
-Leaderboards and overviews are queries over an org's members, not stored. Subgroups were removed in migration `0006`, which dropped the `groups` and `group_members` tables. Adding them back means new tables and a new migration.
+Group leaderboards and overviews are queries over an org's members, not stored. Subgroups were removed in migration `0006`, which dropped the `groups` and `group_members` tables. Adding them back means new tables and a new migration.
 
 Indexes on `usage_buckets`: the unique merge key, and (user, hour) for reports.
 
@@ -163,7 +166,21 @@ Trend charts sum by UTC hour in SQL, then combine hours into local hours, days o
 
 Reports use **current** membership: someone who leaves drops out of past periods too.
 
-There are no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
+Groups have no pre-computed summaries. With 100 people and 400,000 rows (about a year), the last 30 days take about 0.25 seconds and all time takes about 2 seconds, during which other requests wait. Add daily summaries when that is no longer good enough.
+
+### Public leaderboard
+
+`publicLeaderboard.ts` ranks from `public_daily_usage`, so a public view never reads `usage_buckets`. Whenever someone uploads, joins, leaves, or changes or deletes a device, `publicUsage.ts` counts the affected days again from the buckets. It never adds differences, because a newer parser can lower a count. Hours flagged by `unusualUsage.ts` are left out. Costs are calculated when the page is viewed, as everywhere else.
+
+With 1,000 people and a year of daily use, adding up all time takes about 0.6 seconds and a month under 0.1. The sums are therefore kept in memory for a minute. Who is listed, under which handle, and who is hidden is read every time.
+
+Only the fields of `PublicRank` ever leave the server. To hide someone, run this next to the app:
+
+```
+docker compose exec app node --import tsx src/moderate.ts hide <handle>      # or: unhide <handle>, list
+```
+
+Someone who deletes their whole account while hidden is forgotten, and could return with a new one.
 
 ## 8. Sign-in and permissions
 
@@ -214,6 +231,7 @@ The owner can hide names on the leaderboard: members then see "Anonymous" for ev
 ## 9. Site pages
 
 - Sign-in, invite acceptance, device approval
+- Public leaderboard, which needs no sign-in, and joining or leaving it
 - Group: leaderboard, overview, people and invites, settings. Members only get the leaderboard and their own settings.
 - My usage: totals, models with an image to share, and linked devices
 - My groups: every group you are in or can join, and creating a new one
