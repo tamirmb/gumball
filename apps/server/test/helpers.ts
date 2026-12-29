@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { COLLECTOR_CLIENT_ID, createAuth } from "../src/auth.js";
 import { openDatabase, type AppDatabase } from "../src/db/database.js";
 import type { ShareChoice } from "../src/devices.js";
+import type { RateLimits } from "../src/rateLimit.js";
 
 const BASE_URL = "http://localhost:3000";
 let directory: string;
@@ -18,9 +19,8 @@ function encode(value: unknown) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), "gumball-test-"));
-  database = openDatabase(join(directory, "test.db"));
+/** Starts over with the same data. Tests can lower some rate limits to reach them quickly. */
+export function startApp(rateLimits: Partial<RateLimits> = {}) {
   app = createApp(
     database,
     createAuth(database, {
@@ -30,8 +30,14 @@ beforeEach(() => {
       googleClientSecret: "test-client-secret",
       googleHostedDomain: "example.com",
     }),
-    { baseUrl: BASE_URL, orgCreators: ["sam@example.com", "olga@example.com"] },
+    { baseUrl: BASE_URL, orgCreators: ["sam@example.com", "olga@example.com"], rateLimits },
   );
+}
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), "gumball-test-"));
+  database = openDatabase(join(directory, "test.db"));
+  startApp();
   // Stands in for Google's token endpoint. Any other outbound request fails the test.
   vi.stubGlobal("fetch", async (input: string | URL | Request) => {
     const url = input instanceof Request ? input.url : String(input);
