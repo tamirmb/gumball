@@ -5,7 +5,7 @@ test("a signed-out visitor sees the home page, and a signed-in one their usage",
   await expect(page.getByRole("heading", { name: "Count every token." })).toBeVisible();
   await expect(page.getByText("Sample data")).toHaveCount(3);
   await expect(page.getByText("Gumball works with Claude Code today")).toBeVisible();
-  await expect(page.getByText("npx gumball-sh setup", { exact: true })).toBeVisible();
+  await expect(page.locator("#setup")).toContainText("npx gumball-sh setup");
   // The sample must never be saved as if it were someone's real usage.
   await expect(page.getByRole("button", { name: "Export image" })).toHaveCount(0);
 
