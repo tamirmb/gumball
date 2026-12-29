@@ -131,7 +131,7 @@ The site only speaks of groups. In the code, a group is an **org**: the boundary
 
 - **orgs:** name, optional custom address, allowed Google domain, timezone, whether members see individuals, whether names are hidden
 - **org_members:** org, user, role (owner, admin, member), nickname
-- **invites:** org, hashed token, expiry, remaining uses
+- **invite_codes:** org, readable code, expiry. At most one per org.
 - **devices:** user, name, hashed token, collector version, last sync, revoked date
 - **device_shares:** device, org, start date (approval time, or 30 days earlier if the user chooses to include history). Leaving the org deletes the share.
 - **pending_device_shares:** the choices made while approving a login, until the collector picks it up
@@ -174,6 +174,10 @@ Google sign-in through Better Auth. In the company deployment, the provider-leve
 `ORG_CREATORS` lists who may create orgs, and the creator becomes the owner. An owner can let everyone in their own Workspace domain join without an invite. The domain comes from Google's ID token, never from the user.
 
 An org can have a custom address, such as `/groups/acme`, set when creating it or later by an owner. It is unique and works in place of the org ID in every org route. After a change the old address stops working and anyone can take it. Links by ID always work. The IDs of orgs are 24 random lowercase letters and digits, and addresses are at most 20 characters, so neither can be mistaken for the other.
+
+Each org has at most one invite code: 8 random characters that work for 7 days, for any number of people. When a manager looks and it has expired, a new one takes its place. Managers can also replace it at any time, which ends the old one at once. The org is the table's primary key, so two codes can never be active together.
+
+Unlike device tokens, invite codes are stored readable, so managers can look the current one up again. The price is that anyone who can read the database or a backup could join a group until its code expires. New members see only what members may see, and managers see who joined. A code is also short enough to guess at, about 850 billion possibilities, so the invite routes need a rate limit.
 
 `apps/server/src/features.ts` decides who has extras like the custom address. Everyone has them today. A paywall only needs to change the answer there: the API then refuses with `upgrade_required`, and the site hides the inputs. Existing addresses keep working.
 
@@ -224,7 +228,7 @@ The owner can hide names on the leaderboard: members then see "Anonymous" for ev
 
 These run inside the app and are safe to run twice:
 
-- Daily: remove expired invites, sessions and device codes, and database copies older than 30 days
+- Daily: remove expired invite codes, sessions and device codes, and database copies older than 30 days
 
 ## 11. Deployment and operations
 
