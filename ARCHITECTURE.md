@@ -51,7 +51,7 @@ deploy/              Compose file, Caddyfile, Litestream config
 
 ### Installing
 
-The collector is the npm package `gumballs`, whose command is `gumball`. `npx gumballs setup` or `bunx gumballs setup` is all most people run. The site also serves it at `/collector.tgz`, which needs no registry.
+The collector is the npm package `gumballs`, whose command is `gumball`. `npx gumballs setup` or `bunx gumballs setup` is all most people run. The site also serves it at `/collector.tgz`, which needs no registry. For people who ask an agent to set it up, the steps are at `/SETUP.md`, from `apps/web/public/SETUP.md`.
 
 npx and bunx run packages from a cache that can disappear, so the hook and the schedule never point there. `setup`, `install-hook` and `install-schedule` copy the program, which is a single file, to `gumball.mjs` in the user's config directory and run that copy. They always replace it. Any other command replaces it only when it is itself a newer version. The copy never downloads anything, so an update always starts with the person: `npx gumballs@latest setup`. The copy stays after `logout` and `uninstall-hook`, because a Claude Code session that is still open may run the old hook once more. Without a login it does nothing.
 

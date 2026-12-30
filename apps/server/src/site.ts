@@ -8,6 +8,8 @@ export function serveSite(app: Hono, root: string): void {
     // Built assets have a hash in their name, so they never change. Everything else can.
     const isAsset = context.req.path.startsWith("/assets/") && context.res.ok;
     context.header("Cache-Control", isAsset ? "public, max-age=31536000, immutable" : "no-cache");
+    // The static file server does not know this type, and would send it as a download.
+    if (context.req.path === "/SETUP.md") context.header("Content-Type", "text/markdown; charset=utf-8");
   });
   app.use(serveStatic({ root }));
   // Without this, a missing file would be answered with the page itself.

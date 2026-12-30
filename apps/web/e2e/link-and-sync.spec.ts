@@ -113,8 +113,8 @@ test("link a device, sync, see usage, and unlink", async ({ page, baseURL }) => 
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Link this computer" })).toBeVisible();
   await expect(page.getByTestId("setup-command")).toHaveText("$ npx gumballs setup");
-  await page.getByRole("button", { name: "Coding agent" }).click();
-  await expect(page.getByTestId("agent-prompt")).toContainText("/SETUP.md");
+  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await expect(page.getByTestId("agent-prompt")).toContainText("https://gumball.sh/SETUP.md");
   await expect(run("status")).rejects.toThrow("no longer recognizes this device");
   expect(await run("logout")).toContain("no longer linked");
   // A local test server must not affect a later login to a real one.
